@@ -1,0 +1,434 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Clock,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Search,
+  UtensilsCrossed,
+  Loader2,
+  AlertCircle,
+} from 'lucide-react';
+import { fetchRestaurantBySlug } from '@/services/restaurantService';
+import {
+  fetchMenuCategories,
+  fetchMenuItems,
+  fetchPublicMenuBySlugs,
+} from '@/services/menuService';
+import { recordMenuView } from '@/services/analyticsService';
+import { isFirebaseConfigured } from '@/services/firebase';
+import { evaluateMenuVisibility } from '@/lib/visibility';
+import {
+  DISH_LABEL_META,
+  FOOD_TYPE_META,
+  MENU_THEMES,
+  formatCurrency,
+} from '@/lib/utils';
+import type { FoodType } from '@/types';
+import { Badge } from '@/components/ui/Badge';
+
+export function PublicMenuPage({
+  forcedRestaurantSlug,
+  forcedMenuSlug,
+  qrCode,
+}: {
+  forcedRestaurantSlug?: string;
+  forcedMenuSlug?: string;
+  qrCode?: string;
+}) {
+  const params = useParams<{ restaurantSlug: string; menuSlug: string }>();
+  const [searchParams] = useSearchParams();
+  const restaurantSlug = forcedRestaurantSlug ?? params.restaurantSlug ?? '';
+  const menuSlug = forcedMenuSlug ?? params.menuSlug ?? '';
+  const isOwnerPreview = searchParams.get('preview') === '1';
+
+  const [search, setSearch] = useState('');
+  const [foodFilter, setFoodFilter] = useState<'all' | FoodType>('all');
+  const [activeCategoryId, setActiveCategoryId] = useState<string>('all');
+
+  const restaurantQuery = useQuery({
+    queryKey: ['publicRestaurant', restaurantSlug],
+    queryFn: () => fetchRestaurantBySlug(restaurantSlug),
+    enabled: isFirebaseConfigured && Boolean(restaurantSlug),
+  });
+
+  const menuQuery = useQuery({
+    queryKey: ['publicMenu', restaurantSlug, menuSlug],
+    queryFn: () => fetchPublicMenuBySlugs(restaurantSlug, menuSlug),
+    enabled: isFirebaseConfigured && Boolean(restaurantSlug && menuSlug),
+  });
+
+  const menu = menuQuery.data;
+  const restaurant = restaurantQuery.data;
+
+  const visibility = useMemo(() => {
+    if (!menu) return null;
+    return evaluateMenuVisibility(menu, restaurant);
+  }, [menu, restaurant]);
+
+  const canLoadItems = Boolean(menu && (visibility?.visible || isOwnerPreview));
+
+  const categoriesQuery = useQuery({
+    queryKey: ['publicCats', menu?.id],
+    queryFn: () => fetchMenuCategories(menu!.id),
+    enabled: canLoadItems,
+  });
+
+  const itemsQuery = useQuery({
+    queryKey: ['publicItems', menu?.id],
+    queryFn: () => fetchMenuItems(menu!.id),
+    enabled: canLoadItems,
+  });
+
+  // Log privacy-conscious view count once when menu is actually visible to a customer
+  useEffect(() => {
+    if (menu && restaurant && visibility?.visible && !isOwnerPreview) {
+      void recordMenuView({
+        restaurantId: restaurant.id,
+        menuId: menu.id,
+        qrCode,
+      });
+    }
+  }, [menu, restaurant, visibility?.visible, isOwnerPreview, qrCode]);
+
+  const filteredItems = useMemo(() => {
+    return (itemsQuery.data ?? []).filter((item) => {
+      if (activeCategoryId !== 'all' && item.categoryId !== activeCategoryId) return false;
+      if (foodFilter !== 'all' && item.foodType !== foodFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [itemsQuery.data, activeCategoryId, foodFilter, search]);
+
+  if (!isFirebaseConfigured) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center">
+        <div className="max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+          <AlertCircle className="mx-auto h-10 w-10 text-amber-500" />
+          <h1 className="text-lg font-bold text-slate-900">Backend Pending Configuration</h1>
+          <p className="text-sm text-slate-600">
+            Configure Firebase environment variables to load live restaurant menus.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (restaurantQuery.isLoading || menuQuery.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
+          Loading menu...
+        </div>
+      </div>
+    );
+  }
+
+  if (!restaurant || !menu) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center">
+        <div className="max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          <UtensilsCrossed className="mx-auto h-10 w-10 text-slate-300" />
+          <h1 className="text-xl font-bold text-slate-900">Menu Unavailable</h1>
+          <p className="text-sm text-slate-600">
+            We couldn’t find this menu or it is currently not available for public viewing.
+          </p>
+          <Link to="/" className="inline-block text-xs font-medium text-brand-600 hover:underline">
+            Powered by MenuMedia
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (visibility && !visibility.visible && !isOwnerPreview) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-center">
+        <div className="max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+          {restaurant.logoUrl && (
+            <img
+              src={restaurant.logoUrl}
+              alt={restaurant.name}
+              className="mx-auto h-16 w-16 rounded-full border border-slate-200 object-cover"
+            />
+          )}
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              {restaurant.name}
+            </p>
+            <h1 className="text-xl font-bold text-slate-900">{visibility.publicTitle}</h1>
+          </div>
+          <p className="text-sm text-slate-600">{visibility.publicMessage}</p>
+          {visibility.reason === 'outside_schedule' && visibility.nextAvailability && (
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">
+              <Clock className="h-3.5 w-3.5" />
+              Next available: {visibility.nextAvailability}
+            </div>
+          )}
+          <p className="pt-2 text-[11px] text-slate-400">Powered by MenuMedia</p>
+        </div>
+      </div>
+    );
+  }
+
+  const theme = MENU_THEMES[restaurant.appearance?.theme ?? menu.theme ?? 'classic'];
+  const accentColor = restaurant.appearance?.primaryColor || theme.accent;
+  const visibleCats = (categoriesQuery.data ?? []).filter((c) => c.isVisible);
+  const isGrid = restaurant.appearance?.cardLayout === 'grid';
+
+  return (
+    <div className={`min-h-screen pb-16 ${theme.bg} ${theme.text}`}>
+      {isOwnerPreview && visibility && !visibility.visible && (
+        <div className="bg-amber-500 px-4 py-2 text-center text-xs font-semibold text-white">
+          Owner Preview Mode — This menu is currently hidden from customers ({visibility.ownerLabel}).
+        </div>
+      )}
+
+      {/* Restaurant Hero */}
+      <div className="relative" style={{ backgroundColor: accentColor }}>
+        {restaurant.coverUrl && (
+          <img
+            src={restaurant.coverUrl}
+            alt={restaurant.name}
+            className="h-40 w-full object-cover opacity-50"
+          />
+        )}
+        <div className="mx-auto max-w-2xl px-4 py-6 text-white">
+          <div className="flex items-center gap-3.5">
+            {restaurant.logoUrl ? (
+              <img
+                src={restaurant.logoUrl}
+                alt={restaurant.name}
+                className="h-14 w-14 rounded-full border-2 border-white bg-white object-cover shadow"
+              />
+            ) : (
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 font-display text-xl font-bold">
+                {restaurant.name.slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-xl font-bold">{restaurant.name}</h1>
+              <p className="text-sm text-white/90">{menu.name}</p>
+            </div>
+          </div>
+          {restaurant.description && (
+            <p className="mt-3 text-xs leading-relaxed text-white/85">{restaurant.description}</p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {restaurant.phone && (
+              <a
+                href={`tel:${restaurant.phone}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur hover:bg-white/25"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Call
+              </a>
+            )}
+            {restaurant.whatsapp && (
+              <a
+                href={`https://wa.me/${restaurant.whatsapp.replace(/[^0-9]/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/90 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-600"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            )}
+            {restaurant.address && (
+              <a
+                href={`https://maps.google.com/?q=${encodeURIComponent(
+                  `${restaurant.address}, ${restaurant.city}`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white hover:bg-white/25"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                Directions
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Sticky Search & Category Tabs */}
+      <div className={`sticky top-0 z-20 border-b ${theme.border} ${theme.card}/95 backdrop-blur`}>
+        <div className="mx-auto max-w-2xl space-y-2.5 px-4 py-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              placeholder="Search dishes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto pb-0.5">
+            {(['all', 'veg', 'non_veg', 'egg', 'vegan'] as const).map((ft) => (
+              <button
+                key={ft}
+                type="button"
+                onClick={() => setFoodFilter(ft)}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  foodFilter === ft
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-white text-slate-600'
+                }`}
+              >
+                {ft === 'all' ? 'All' : FOOD_TYPE_META[ft].label}
+              </button>
+            ))}
+          </div>
+
+          {visibleCats.length > 0 && (
+            <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveCategoryId('all')}
+                className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeCategoryId === 'all'
+                    ? 'text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+                style={activeCategoryId === 'all' ? { backgroundColor: accentColor } : undefined}
+              >
+                All Categories
+              </button>
+              {visibleCats.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCategoryId(cat.id)}
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activeCategoryId === cat.id
+                      ? 'text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                  style={
+                    activeCategoryId === cat.id ? { backgroundColor: accentColor } : undefined
+                  }
+                >
+                  {cat.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Menu Content */}
+      <div className="mx-auto max-w-2xl space-y-6 px-4 pt-5">
+        {filteredItems.length === 0 ? (
+          <div className={`rounded-2xl border ${theme.border} ${theme.card} p-10 text-center`}>
+            <UtensilsCrossed className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-2 text-sm font-medium">No dishes match your filter.</p>
+          </div>
+        ) : (
+          visibleCats
+            .filter((cat) => activeCategoryId === 'all' || cat.id === activeCategoryId)
+            .map((cat) => {
+              const catItems = filteredItems.filter((i) => i.categoryId === cat.id);
+              if (catItems.length === 0) return null;
+              return (
+                <section key={cat.id} className="space-y-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">{cat.name}</h2>
+                    {cat.description && <p className={`text-xs ${theme.muted}`}>{cat.description}</p>}
+                  </div>
+                  <div className={isGrid ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
+                    {catItems.map((item) => {
+                      const food = FOOD_TYPE_META[item.foodType];
+                      return (
+                        <article
+                          key={item.id}
+                          className={`overflow-hidden rounded-xl border ${theme.border} ${theme.card} ${
+                            isGrid ? 'flex flex-col' : 'flex gap-3 p-3.5'
+                          } ${!item.isAvailable ? 'opacity-65' : ''}`}
+                        >
+                          {item.imageUrl && isGrid && (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="h-32 w-full object-cover"
+                            />
+                          )}
+                          <div className={`min-w-0 flex-1 ${isGrid ? 'p-3' : ''}`}>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${food.color}`}
+                                title={food.label}
+                              >
+                                <span className={`h-2 w-2 rounded-full ${food.dot}`} />
+                              </span>
+                              {!item.isAvailable && <Badge variant="danger">Unavailable</Badge>}
+                            </div>
+                            <h3 className="mt-1 text-base font-semibold leading-snug">{item.name}</h3>
+                            {item.description && (
+                              <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${theme.muted}`}>
+                                {item.description}
+                              </p>
+                            )}
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <span className="text-base font-bold" style={{ color: accentColor }}>
+                                {formatCurrency(item.price, restaurant.currency)}
+                              </span>
+                              {item.portionDetails && (
+                                <span className={`text-[11px] ${theme.muted}`}>
+                                  · {item.portionDetails}
+                                </span>
+                              )}
+                            </div>
+                            {item.labels.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {item.labels.map((lbl) => (
+                                  <span
+                                    key={lbl}
+                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${DISH_LABEL_META[lbl].className}`}
+                                  >
+                                    {DISH_LABEL_META[lbl].label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          {item.imageUrl && !isGrid && (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="h-24 w-24 shrink-0 rounded-lg object-cover"
+                            />
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })
+        )}
+
+        <footer className="border-t border-slate-200/60 pt-6 text-center text-xs text-slate-400">
+          {restaurant.openingHours && <p className="mb-1">Hours: {restaurant.openingHours}</p>}
+          <p>
+            Menu hosted free on{' '}
+            <Link to="/" className="font-semibold text-brand-600 hover:underline">
+              MenuMedia
+            </Link>
+          </p>
+        </footer>
+      </div>
+    </div>
+  );
+}

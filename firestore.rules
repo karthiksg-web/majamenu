@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.superadmin == true;
+    }
+
+    function restaurantDoc(restaurantId) {
+      return get(/databases/$(database)/documents/restaurants/$(restaurantId));
+    }
+
+    function isRestaurantOwner(restaurantId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+        && restaurantDoc(restaurantId).data.ownerId == request.auth.uid;
+    }
+
+    function memberDocId(restaurantId) {
+      return restaurantId + '_' + request.auth.uid;
+    }
+
+    function isActiveStaff(restaurantId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/restaurant_members/$(memberDocId(restaurantId)))
+        && get(/databases/$(database)/documents/restaurant_members/$(memberDocId(restaurantId))).data.status == 'active';
+    }
+
+    function staffRole(restaurantId) {
+      return get(/databases/$(database)/documents/restaurant_members/$(memberDocId(restaurantId))).data.role;
+    }
+
+    function canManageRestaurant(restaurantId) {
+      return isRestaurantOwner(restaurantId) || isSuperAdmin();
+    }
+
+    function canEditMenus(restaurantId) {
+      return canManageRestaurant(restaurantId)
+        || (isActiveStaff(restaurantId) && staffRole(restaurantId) in ['owner', 'menu_editor']);
+    }
+
+    function canManageAvailability(restaurantId) {
+      return canEditMenus(restaurantId)
+        || (isActiveStaff(restaurantId) && staffRole(restaurantId) == 'availability_manager');
+    }
+
+    function canReadRestaurantPrivate(restaurantId) {
+      return canManageRestaurant(restaurantId) || isActiveStaff(restaurantId);
+    }
+
+    function isMenuPubliclyReadable(menuData, restaurantId) {
+      return menuData.isPublished == true
+        && menuData.isActive == true
+        && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+        && restaurantDoc(restaurantId).data.isSuspended != true;
+    }
+
+    // Users: owners can read/update safe fields on their own profile, never self-promote role.
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == 'owner'
+        && request.resource.data.uid == uid;
+      allow update: if isSignedIn()
+        && (
+          isSuperAdmin()
+          || (
+            request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.registrationNumber == resource.data.registrationNumber
+            && request.resource.data.uid == resource.data.uid
+          )
+        );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Registration number directory: MVP client lookup for login by registration number.
+    // Production hardening: replace client read with a callable Cloud Function to prevent enumeration.
+    match /registration_numbers/{regNumber} {
+      allow get: if true;
+      allow list: if isSuperAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && !exists(/databases/$(database)/documents/registration_numbers/$(regNumber));
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // Globally unique restaurant slug reservations
+    match /slugs/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && !exists(/databases/$(database)/documents/slugs/$(slug));
+      allow delete: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isSuperAdmin());
+      allow update: if false;
+    }
+
+    // Restaurants: public read only non-suspended identity; owner/superadmin manage.
+    match /restaurants/{restaurantId} {
+      allow get: if resource.data.isSuspended != true || canReadRestaurantPrivate(restaurantId);
+      allow list: if isSuperAdmin()
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid)
+        || resource.data.isSuspended != true;
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.isSuspended == false;
+      allow update: if (isRestaurantOwner(restaurantId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.isSuspended == resource.data.isSuspended)
+        || isSuperAdmin();
+      allow delete: if isRestaurantOwner(restaurantId) || isSuperAdmin();
+    }
+
+    // Restaurant staff members (later phase)
+    match /restaurant_members/{memberId} {
+      allow get: if isSignedIn()
+        && (resource.data.userId == request.auth.uid
+          || canManageRestaurant(resource.data.restaurantId));
+      allow list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid
+          || canManageRestaurant(resource.data.restaurantId));
+      allow create: if canManageRestaurant(request.resource.data.restaurantId);
+      allow update: if canManageRestaurant(resource.data.restaurantId);
+      allow delete: if canManageRestaurant(resource.data.restaurantId);
+    }
+
+    // Menus: public can only read published & active menus of non-suspended restaurants.
+    // Note: time-window schedule checks are additionally enforced in the public menu view/query layer.
+    match /menus/{menuId} {
+      allow get: if isMenuPubliclyReadable(resource.data, resource.data.restaurantId)
+        || canReadRestaurantPrivate(resource.data.restaurantId);
+      allow list: if isMenuPubliclyReadable(resource.data, resource.data.restaurantId)
+        || canReadRestaurantPrivate(resource.data.restaurantId);
+      allow create: if canEditMenus(request.resource.data.restaurantId);
+      allow update: if canEditMenus(resource.data.restaurantId)
+        || (canManageAvailability(resource.data.restaurantId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'scheduleEnabled', 'schedule', 'updatedAt']));
+      allow delete: if canManageRestaurant(resource.data.restaurantId);
+    }
+
+    // Categories: inherit visibility from parent menu & restaurant
+    match /categories/{categoryId} {
+      allow read: if canReadRestaurantPrivate(resource.data.restaurantId)
+        || (resource.data.isVisible == true
+            && exists(/databases/$(database)/documents/menus/$(resource.data.menuId))
+            && isMenuPubliclyReadable(
+              get(/databases/$(database)/documents/menus/$(resource.data.menuId)).data,
+              resource.data.restaurantId
+            ));
+      allow create: if canEditMenus(request.resource.data.restaurantId);
+      allow update: if canEditMenus(resource.data.restaurantId);
+      allow delete: if canEditMenus(resource.data.restaurantId);
+    }
+
+    // Menu Items: inherit visibility from parent menu & restaurant
+    match /menu_items/{itemId} {
+      allow read: if canReadRestaurantPrivate(resource.data.restaurantId)
+        || (exists(/databases/$(database)/documents/menus/$(resource.data.menuId))
+            && isMenuPubliclyReadable(
+              get(/databases/$(database)/documents/menus/$(resource.data.menuId)).data,
+              resource.data.restaurantId
+            ));
+      allow create: if canEditMenus(request.resource.data.restaurantId)
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0;
+      allow update: if (canEditMenus(resource.data.restaurantId)
+          && request.resource.data.price is number
+          && request.resource.data.price >= 0)
+        || (canManageAvailability(resource.data.restaurantId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAvailable', 'updatedAt']));
+      allow delete: if canEditMenus(resource.data.restaurantId);
+    }
+
+    // Permanent QR Codes: public can resolve a specific code via get; cannot enumerate all.
+    match /qr_codes/{publicCode} {
+      allow get: if true;
+      allow list: if isSignedIn() && canReadRestaurantPrivate(resource.data.restaurantId);
+      allow create: if canEditMenus(request.resource.data.restaurantId);
+      allow update: if canEditMenus(resource.data.restaurantId);
+      allow delete: if canManageRestaurant(resource.data.restaurantId);
+    }
+
+    // Privacy-conscious menu views (no raw IP or PII)
+    match /menu_views/{viewId} {
+      allow create: if request.resource.data.keys().hasOnly(['restaurantId', 'menuId', 'qrCode', 'dateKey', 'createdAt'])
+        && request.resource.data.restaurantId is string
+        && request.resource.data.menuId is string
+        && request.resource.data.dateKey is string;
+      allow read: if isSignedIn() && canReadRestaurantPrivate(resource.data.restaurantId);
+      allow update, delete: if false;
+    }
+
+    // Abuse reports (public create, superadmin read/manage)
+    match /abuse_reports/{reportId} {
+      allow create: if request.resource.data.reason is string
+        && request.resource.data.reason.size() > 5
+        && request.resource.data.reason.size() < 2000;
+      allow read, update, delete: if isSuperAdmin();
+    }
+  }
+}
