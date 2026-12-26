@@ -204,5 +204,13 @@ service cloud.firestore {
         && request.resource.data.reason.size() < 2000;
       allow read, update, delete: if isSuperAdmin();
     }
+
+    // Thermal printers (Owner receipt, Kitchen KOT, Bar/Counter printers)
+    match /printers/{printerId} {
+      allow read: if isSignedIn() && canReadRestaurantPrivate(resource.data.restaurantId);
+      allow create: if canManageRestaurant(request.resource.data.restaurantId);
+      allow update: if canManageRestaurant(resource.data.restaurantId);
+      allow delete: if canManageRestaurant(resource.data.restaurantId);
+    }
   }
 }

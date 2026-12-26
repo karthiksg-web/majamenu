@@ -78,6 +78,17 @@ MenuMedia standardizes on **Firebase Authentication**, **Cloud Firestore**, and 
 - Privacy-conscious aggregate records: `{ restaurantId, menuId, qrCode, dateKey (YYYY-MM-DD), createdAt }`
 - No raw IP addresses or personal customer identifiers are stored.
 
+### `printers/{printerId}`
+- `id`, `restaurantId`, `name`
+- `role`: `'owner' | 'kitchen' | 'bar' | 'other'` (supports multiple thermal printers per restaurant — e.g. 1+ Owner Receipt, 1+ Kitchen KOT)
+- `connectionType`: `'browser' | 'webusb' | 'webbluetooth' | 'network'`
+- `paperWidth`: `58 | 80` (mm)
+- `isEnabled`, `isDefault`, `copies`, `autoCut`, `openCashDrawer`, `showPricesOnKitchen`
+- `categoryFilterNames`: string[] (empty = route all categories)
+- Optional hardware fields: `usbVendorId`, `usbProductId`, `bluetoothDeviceName`, `networkHost`, `networkPort`, `bridgeUrl`
+- Optional receipt notes: `headerNote`, `footerNote`
+- `createdAt`, `updatedAt`: epoch ms
+
 ### `abuse_reports/{reportId}`
 - Public create, superadmin read/manage.
 

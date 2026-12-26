@@ -197,3 +197,57 @@ export interface VisibilityResult {
   ownerLabel: string;
   nextAvailability?: string;
 }
+
+export type PrinterRole = 'owner' | 'kitchen' | 'bar' | 'other';
+
+export type PrinterConnectionType = 'browser' | 'webusb' | 'webbluetooth' | 'network';
+
+export type ThermalPaperWidth = 58 | 80;
+
+export interface ThermalPrinter {
+  id: string;
+  restaurantId: string;
+  name: string;
+  role: PrinterRole;
+  connectionType: PrinterConnectionType;
+  paperWidth: ThermalPaperWidth;
+  isEnabled: boolean;
+  isDefault: boolean;
+  copies: number;
+  autoCut: boolean;
+  openCashDrawer: boolean;
+  showPricesOnKitchen: boolean;
+  /** Empty array means all categories route to this printer */
+  categoryFilterNames: string[];
+  usbVendorId?: number;
+  usbProductId?: number;
+  bluetoothDeviceName?: string;
+  networkHost?: string;
+  networkPort?: number;
+  bridgeUrl?: string;
+  headerNote?: string;
+  footerNote?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PrintableOrderItem {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  category?: string;
+  portion?: string;
+  notes?: string;
+}
+
+export interface PrintableTicket {
+  orderNumber: string;
+  tableLabel?: string;
+  orderType: 'Dine-In' | 'Takeaway' | 'Counter';
+  customerName?: string;
+  createdAt: number;
+  items: PrintableOrderItem[];
+  taxPercent?: number;
+  discountAmount?: number;
+  notes?: string;
+}

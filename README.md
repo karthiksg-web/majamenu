@@ -12,7 +12,7 @@ Built as a single modular **React + TypeScript + Vite + Tailwind CSS + Firebase*
 | --- | --- | --- |
 | **Main Marketing Platform** | `/`, `/features`, `/how-it-works`, `/pricing`, `/privacy`, `/terms` | Public landing site, feature guide, free-plan overview |
 | **Authentication** | `/login`, `/signup` | Firebase Auth with unique **Registration Number** + Email login |
-| **Restaurant Owner Sub-Platform (PWA)** | `/app/*` | Installable dashboard for profile, multiple menus, categories, items, schedules, QR generator, appearance, analytics, and settings |
+| **Restaurant Owner Sub-Platform (PWA)** | `/app/*` | Installable dashboard for profile, multiple menus, categories, items, schedules, QR generator, appearance, **thermal printers (Owner Receipt & Kitchen KOT)**, analytics, and settings |
 | **Staff Sub-Platform (Phase 2)** | `/staff` | Dedicated workspace shell ready for `menu_editor`, `availability_manager`, and `analytics_viewer` roles |
 | **Platform Superadmin** | `/admin` | Protected by Firebase custom claim (`superadmin == true`) |
 | **Public Customer Menu** | `/r/:restaurantSlug/:menuSlug`, `/qr/:qrCodeId` | Zero-install, zero-ad, mobile-first live menu & permanent QR resolver |

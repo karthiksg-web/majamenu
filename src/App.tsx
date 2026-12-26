@@ -20,6 +20,7 @@ import { MenuEditorPage } from '@/pages/dashboard/MenuEditorPage';
 import { MenuQrPage } from '@/pages/dashboard/MenuQrPage';
 import { AppearancePage } from '@/pages/dashboard/AppearancePage';
 import { AnalyticsPage } from '@/pages/dashboard/AnalyticsPage';
+import { PrintersPage } from '@/pages/dashboard/PrintersPage';
 import { SettingsPage } from '@/pages/dashboard/SettingsPage';
 
 import { StaffPortalPage } from '@/pages/staff/StaffPortalPage';
@@ -62,6 +63,7 @@ export function App() {
           <Route path="menus/:menuId/qr" element={<MenuQrPage />} />
           <Route path="appearance" element={<AppearancePage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="printers" element={<PrintersPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
 

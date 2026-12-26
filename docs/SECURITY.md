@@ -12,6 +12,7 @@ Security rules live in `firestore.rules` and `storage.rules`.
 6. **Upload Restrictions:** `storage.rules` restricts uploads to restaurant owners only, `< 5 MB`, and MIME types `image/(jpeg|png|webp|avif)`.
 7. **QR Privacy:** `qr_codes` supports `get` for single code resolution while blocking public `list` enumeration.
 8. **Zero Secrets in Frontend:** Never commit `.env` or Firebase Admin SDK service-account keys.
+9. **Thermal Printer Isolation:** `printers` documents can only be created/updated/deleted by the restaurant owner (`canManageRestaurant`). Active staff can read printer configs to route future KOT tickets.
 
 ## Hardening Before Large Public Launch
 
