@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Download, Trash2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateUserDisplayName } from '@/services/authService';
 import {
@@ -9,6 +9,13 @@ import {
   revokeStaffMember,
   updateStaffMemberRole,
 } from '@/services/restaurantService';
+import {
+  fetchMenuCategories,
+  fetchMenuItems,
+  fetchRestaurantMenus,
+} from '@/services/menuService';
+import { fetchMenuQrCodes } from '@/services/qrService';
+import { fetchRestaurantPrinters } from '@/services/printerService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StaffPermissionRole } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -27,6 +34,49 @@ export function SettingsPage() {
   const [staffName, setStaffName] = useState('');
   const [staffRole, setStaffRole] = useState<StaffPermissionRole>('availability_manager');
   const [inviting, setInviting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportBackup = async () => {
+    if (!activeRestaurant) return;
+    setExporting(true);
+    try {
+      const [menus, printers, staff] = await Promise.all([
+        fetchRestaurantMenus(activeRestaurant.id),
+        fetchRestaurantPrinters(activeRestaurant.id),
+        fetchRestaurantStaff(activeRestaurant.id),
+      ]);
+      const menuBundles = await Promise.all(
+        menus.map(async (menu) => {
+          const [categories, items, qrCodes] = await Promise.all([
+            fetchMenuCategories(menu.id),
+            fetchMenuItems(menu.id),
+            fetchMenuQrCodes(menu.id),
+          ]);
+          return { menu, categories, items, qrCodes };
+        })
+      );
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        app: 'MenuMedia',
+        restaurant: activeRestaurant,
+        menus: menuBundles,
+        printers,
+        staff,
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `menumedia-backup-${activeRestaurant.slug}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Backup JSON downloaded!');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Backup export failed.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const staffQuery = useQuery({
     queryKey: ['staff', activeRestaurant?.id],
@@ -228,6 +278,28 @@ export function SettingsPage() {
                   ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {activeRestaurant && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Data Backup (Free JSON Export)</CardTitle>
+            <CardDescription>
+              Download a full offline copy of your restaurant profile, menus, categories, dishes,
+              QR metadata, thermal printers, and staff list anytime.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              variant="outline"
+              loading={exporting}
+              onClick={() => void handleExportBackup()}
+            >
+              <Download className="h-4 w-4" />
+              Export Backup (JSON)
+            </Button>
           </CardContent>
         </Card>
       )}

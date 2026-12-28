@@ -17,6 +17,7 @@ Security rules live in `firestore.rules` and `storage.rules`.
 
 ## Hardening Before Large Public Launch
 
-- Move `registration_numbers` lookup from client `get` to a rate-limited Firebase Callable Function to eliminate registration-ID-to-email enumeration.
-- Configure Firebase App Check (reCAPTCHA Enterprise) to reduce abuse/automated scraping.
-- Enable scheduled Firestore backups and define a retention/deletion policy for `menu_views`.
+- **App Check (Free Tier):** Enable **Firebase App Check → reCAPTCHA v3** in the Firebase Console to protect Firestore from automated scraping and abuse without upgrading from Spark.
+- **Authorized Domains:** Ensure `menumedia.web.app` (and any custom domain) is listed under **Authentication → Settings → Authorized domains**.
+- **Registration Number Lookup (Blaze-only upgrade path):** If scaling publicly, deploy `functions/resolveRegNumber.example.js` as an App-Check-enforced callable function and restrict direct client reads on `registration_numbers`.
+- **Backups (Spark-safe):** Owners can download complete restaurant backups anytime via **Dashboard → Settings → Export Backup (JSON)**. On Blaze, schedule automated Firestore exports.

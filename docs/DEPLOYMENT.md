@@ -1,5 +1,13 @@
 # Deployment Guide
 
+## Current Live Deployment
+
+- **Firebase Project:** `menumedia-6` (Spark free plan — no Blaze upgrade required)
+- **Hosting Site:** `menumedia`
+- **Live URL:** https://menumedia.web.app/
+- **QR Base URL:** `VITE_PUBLIC_APP_URL=https://menumedia.web.app`
+- **Image Storage:** `inline` (auto-compressed WebP/JPEG data URLs, 100% free) + optional direct URLs + optional Cloudinary Free CDN (`25 GB/mo`, no card)
+
 ## 1. Firebase Project Setup
 
 1. Create a project at https://console.firebase.google.com/ (Spark free tier works for MVP).
