@@ -28,7 +28,7 @@ Built as a single modular **React + TypeScript + Vite + Tailwind CSS + Firebase*
 ### 1. Clone & install
 
 ```bash
-git clone https://github.com/karthiksg-web/menumedia.git
+git clone https://github.com/karthiksg-web/majamenu.git
 cd menumedia
 npm install
 ```

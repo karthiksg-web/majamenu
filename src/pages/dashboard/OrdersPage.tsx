@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -15,9 +15,13 @@ import {
   Search,
   ShoppingBag,
   Trash2,
+  Volume2,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useOptionalOrderAlerts } from '@/contexts/OrderAlertContext';
+import { useOrderAlertEngine } from '@/hooks/useOrderAlertEngine';
+import { OrderSoundSettingsModal } from '@/components/orders/OrderSoundSettingsModal';
 import {
   fetchMenuCategories,
   fetchMenuItems,
@@ -29,7 +33,6 @@ import {
   createOrder,
   orderToPrintableTicket,
   recordOrderPrintedPrinters,
-  subscribeRestaurantOrders,
   updateOrderPaymentStatus,
   updateOrderStatus,
 } from '@/services/orderService';
@@ -50,30 +53,25 @@ const STATUS_BADGE: Record<OrderStatus, 'brand' | 'warning' | 'info' | 'success'
   cancelled: 'danger',
 };
 
-function playNewOrderChime() {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.14);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.45);
-  } catch {
-    // Browser autoplay policies may block audio until user interaction.
-  }
-}
-
 export function OrdersPage() {
   const { activeRestaurant, user, profile } = useAuth();
   const queryClient = useQueryClient();
+  const contextAlerts = useOptionalOrderAlerts();
+  const fallbackAlerts = useOrderAlertEngine({
+    restaurantId: activeRestaurant?.id,
+    enabled: !contextAlerts && Boolean(activeRestaurant?.id),
+    ordersRoute: '/staff/orders',
+  });
+  const {
+    orders: liveOrders,
+    ordersLoading,
+    pendingOrders,
+    prefs: soundPrefs,
+    audioLocked,
+    updatePrefs: updateSoundPrefs,
+    unlockAudio,
+    testSound,
+  } = contextAlerts ?? fallbackAlerts;
 
   const [tab, setTab] = useState<'new' | 'history'>('new');
   const [selectedMenuId, setSelectedMenuId] = useState<string>('');
@@ -86,12 +84,8 @@ export function OrdersPage() {
   const [taxPercent, setTaxPercent] = useState(activeRestaurant?.defaultTaxPercent ?? 5);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
-  const [liveOrders, setLiveOrders] = useState<OrderRecord[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
-  const [chimeEnabled, setChimeEnabled] = useState(true);
+  const [soundModalOpen, setSoundModalOpen] = useState(false);
   const [nowTs, setNowTs] = useState(() => Date.now());
-  const knownPendingIdsRef = useRef<Set<string>>(new Set());
-  const firstLoadRef = useRef(true);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTs(Date.now()), 1000);
@@ -124,36 +118,6 @@ export function OrdersPage() {
     queryFn: () => fetchRestaurantPrinters(activeRestaurant!.id),
     enabled: Boolean(activeRestaurant?.id),
   });
-
-  useEffect(() => {
-    if (!activeRestaurant?.id) return;
-    setOrdersLoading(true);
-    firstLoadRef.current = true;
-    const unsub = subscribeRestaurantOrders(
-      activeRestaurant.id,
-      (orders) => {
-        const pendingNow = orders.filter((o) => o.status === 'pending');
-        if (!firstLoadRef.current && chimeEnabled) {
-          const hasBrandNew = pendingNow.some((o) => !knownPendingIdsRef.current.has(o.id));
-          if (hasBrandNew) {
-            playNewOrderChime();
-            toast.info('New QR table order waiting for approval!');
-          }
-        }
-        knownPendingIdsRef.current = new Set(pendingNow.map((o) => o.id));
-        firstLoadRef.current = false;
-        setLiveOrders(orders);
-        setOrdersLoading(false);
-      },
-      () => setOrdersLoading(false)
-    );
-    return unsub;
-  }, [activeRestaurant?.id, chimeEnabled]);
-
-  const pendingOrders = useMemo(
-    () => liveOrders.filter((o) => o.status === 'pending'),
-    [liveOrders]
-  );
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -345,19 +309,28 @@ export function OrdersPage() {
             <strong>Owner Receipt</strong> and <strong>Kitchen / Bar KOT</strong> printers.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setChimeEnabled((prev) => !prev)}
+            onClick={() => updateSoundPrefs({ enabled: !soundPrefs.enabled })}
             title="Toggle sound alert for new QR orders"
           >
-            {chimeEnabled ? (
+            {soundPrefs.enabled ? (
               <Bell className="h-3.5 w-3.5 text-emerald-600" />
             ) : (
               <BellOff className="h-3.5 w-3.5 text-slate-400" />
             )}
-            {chimeEnabled ? 'Alert ON' : 'Muted'}
+            {soundPrefs.enabled ? 'Alert ON' : 'Muted'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSoundModalOpen(true)}
+            title="Configure alert tone, volume, and repeat reminder"
+          >
+            <Volume2 className="h-3.5 w-3.5 text-slate-600" />
+            Sound
           </Button>
           <Badge variant={enabledPrinters.length > 0 ? 'success' : 'warning'}>
             <Printer className="h-3 w-3" />
@@ -370,6 +343,35 @@ export function OrdersPage() {
           </Link>
         </div>
       </div>
+
+      {soundPrefs.enabled && audioLocked && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="flex items-center gap-2">
+            <Volume2 className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>
+              Browser audio is muted until you interact. Click <strong>Enable Sound</strong> so
+              incoming QR orders ring out loud.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void unlockAudio().then((unlocked) => {
+                if (unlocked) {
+                  void testSound().then(() =>
+                    toast.success('Order notification sound enabled!')
+                  );
+                } else {
+                  toast.error('Browser blocked audio. Check site sound permissions.');
+                }
+              })
+            }
+          >
+            Enable Sound
+          </Button>
+        </div>
+      )}
 
       {/* Live Pending Customer QR Orders Banner */}
       {pendingOrders.length > 0 && (
@@ -865,6 +867,15 @@ export function OrdersPage() {
           </CardContent>
         </Card>
       )}
+
+      <OrderSoundSettingsModal
+        open={soundModalOpen}
+        onClose={() => setSoundModalOpen(false)}
+        prefs={soundPrefs}
+        audioLocked={audioLocked}
+        onUpdatePrefs={updateSoundPrefs}
+        onTestSound={testSound}
+      />
     </div>
   );
 }

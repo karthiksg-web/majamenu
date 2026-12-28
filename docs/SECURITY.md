@@ -18,6 +18,6 @@ Security rules live in `firestore.rules` and `storage.rules`.
 ## Hardening Before Large Public Launch
 
 - **App Check (Free Tier):** Enable **Firebase App Check → reCAPTCHA v3** in the Firebase Console to protect Firestore from automated scraping and abuse without upgrading from Spark.
-- **Authorized Domains:** Ensure `menumedia.web.app` (and any custom domain) is listed under **Authentication → Settings → Authorized domains**.
+- **Authorized Domains:** Ensure `majamenu.web.app` (and any custom domain) is listed under **Authentication → Settings → Authorized domains**.
 - **Registration Number Lookup (Blaze-only upgrade path):** If scaling publicly, deploy `functions/resolveRegNumber.example.js` as an App-Check-enforced callable function and restrict direct client reads on `registration_numbers`.
 - **Backups (Spark-safe):** Owners can download complete restaurant backups anytime via **Dashboard → Settings → Export Backup (JSON)**. On Blaze, schedule automated Firestore exports.

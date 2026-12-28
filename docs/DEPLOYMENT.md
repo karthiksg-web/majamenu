@@ -2,10 +2,10 @@
 
 ## Current Live Deployment
 
-- **Firebase Project:** `menumedia-6` (Spark free plan — no Blaze upgrade required)
-- **Hosting Site:** `menumedia`
-- **Live URL:** https://menumedia.web.app/
-- **QR Base URL:** `VITE_PUBLIC_APP_URL=https://menumedia.web.app`
+- **Firebase Project:** `majamenu-6` (Spark free plan — no Blaze upgrade required)
+- **Hosting Site:** `majamenu`
+- **Live URL:** https://majamenu.web.app/
+- **QR Base URL:** `VITE_PUBLIC_APP_URL=https://majamenu.web.app`
 - **Image Storage:** `inline` (auto-compressed WebP/JPEG data URLs, 100% free) + optional direct URLs + optional Cloudinary Free CDN (`25 GB/mo`, no card)
 
 ## 1. Firebase Project Setup
@@ -27,7 +27,7 @@ firebase deploy --only firestore:rules,firestore:indexes,storage:rules
 
 ## 3. Configure Production QR Base URL
 
-Before generating any QR code meant for printing, set `VITE_PUBLIC_APP_URL` in your hosting environment to your real production domain (e.g. `https://menumedia.yourdomain.com`).
+Before generating any QR code meant for printing, set `VITE_PUBLIC_APP_URL` in your hosting environment to your real production domain (e.g. `https://majamenu.web.app`).
 
 Never print QR codes pointing to `localhost` or temporary preview URLs.
 

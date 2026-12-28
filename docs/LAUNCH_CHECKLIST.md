@@ -1,7 +1,7 @@
 # MenuMedia — Launch Checklist & Section 16 Acceptance Sign-Off
 
-**Live Production URL:** https://menumedia.web.app/
-**Firebase Project:** `menumedia-6` (Spark free plan)
+**Live Production URL:** https://majamenu.web.app/
+**Firebase Project:** `majamenu-6` (Spark free plan)
 **Last Verified:** 2026-12-28
 
 ## Automated Verification Status
@@ -12,8 +12,8 @@
 | `npm run lint` (ESLint) | **0 errors, 0 warnings** |
 | `npm run typecheck` (`tsc --noEmit`) | **0 errors** |
 | `npm run build` (Vite + PWA) | **0 warnings**, 73 precached PWA entries, `PublicMenuPage` 4.70 kB gzip |
-| Firestore Rules & Indexes (`menumedia-6`) | **Deployed** (Jobs `1798453640538`, `1798454587200`, `1798454872207`) |
-| Firebase Hosting (`menumedia`) | **Live** at https://menumedia.web.app/ |
+| Firestore Rules & Indexes (`majamenu-6`) | **Deployed** |
+| Firebase Hosting (`majamenu`) | **Live** at https://majamenu.web.app/ |
 
 ## Spec Section 16 Acceptance Criteria
 
@@ -40,7 +40,7 @@
 ### Permanent QR & Customer Menu
 - [x] Permanent `/qr/:publicCode` routes survive menu edits, renaming, and pause/resume.
 - [x] PNG download + 3 PDF layouts: A5 stand, A4 folded table tent, A4 4-up sticker grid (`MenuQrPage.tsx`).
-- [x] Production base URL configured to `https://menumedia.web.app` (not localhost).
+- [x] Production base URL configured to `https://majamenu.web.app` (not localhost).
 - [x] Zero-login, zero-ad, mobile-first public menu with search, dietary/allergen filters, language switcher, Today's Specials, Call/WhatsApp/Directions links.
 
 ### Extended Features Added
@@ -52,8 +52,8 @@
 ## Remaining Manual Steps (Owner Only)
 
 - [ ] **A1.** Switch Windows Credential Manager to `karthiksg-web` and run `git push -u origin main`.
-- [ ] **A2.** Confirm `menumedia.web.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**.
-- [ ] **A3.** Walk through live browser smoke test on https://menumedia.web.app/ (Register/Google → create restaurant + 2 menus → publish & activate 1 → QR → change price → deactivate → reactivate).
+- [ ] **A2.** Confirm `majamenu.web.app` is listed under **Firebase Console → Authentication → Settings → Authorized domains**.
+- [ ] **A3.** Walk through live browser smoke test on https://majamenu.web.app/ (Register/Google → create restaurant + 2 menus → publish & activate 1 → QR → change price → deactivate → reactivate).
 - [ ] **A4.** Scan a generated QR code using real **Android** and **iPhone** camera apps.
 - [ ] **A5.** Test print from physical **Owner Receipt** and **Kitchen KOT** thermal printers (`58mm` / `80mm`).
 - [ ] **A6.** Review & customize `/privacy` and `/terms` before public promotion.

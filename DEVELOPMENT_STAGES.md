@@ -5,7 +5,7 @@
 
 **Last updated:** 2026-12-28
 **Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620`, `60dae51`, `d61b365`, `8fd3af1`, `9ca1037` + Stage 7 — not yet pushed to GitHub)
-**Firebase project:** `menumedia-6` (`https://menumedia.web.app/` LIVE — Firestore rules, indexes & Hosting deployed!)
+**Firebase project:** `majamenu-6` (`https://majamenu.web.app/` LIVE — Firestore rules, indexes & Hosting deployed!)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
 **Overall status:** **ALL Stages 0–7 COMPLETE!** Live at https://menumedia.web.app/ (only your manual items `A1`, `A3`, `A5` remain whenever free)
 
@@ -32,7 +32,7 @@ Keep these short actions for whenever you're free. I cannot do them without your
        ```powershell
        git push -u origin main
        ```
-    3. On GitHub (`https://github.com/karthiksg-web/menumedia`), invite your developers under **Settings → Collaborators** and optionally protect `main` using the included **CI** workflow.
+    3. On GitHub (`https://github.com/karthiksg-web/majamenu`), invite your developers under **Settings → Collaborators** and optionally protect `main` using the included **CI** workflow.
 
 - [x] **A2. Decide & confirm Firebase project setup**
   - Connected to **`menumedia-6`** (`menumedia-6.firebaseapp.com`). `.env` (gitignored) and `.firebaserc` created.
@@ -193,9 +193,9 @@ Keep these short actions for whenever you're free. I cannot do them without your
 
 ## Part E — Quick Reference (Commands & Links)
 
-- **Live App:** https://menumedia.web.app/
-- **GitHub Repo:** https://github.com/karthiksg-web/menumedia
-- **Firebase Console:** https://console.firebase.google.com/project/menumedia-6
+- **Live App:** https://majamenu.web.app/
+- **GitHub Repo:** https://github.com/karthiksg-web/majamenu
+- **Firebase Console:** https://console.firebase.google.com/project/majamenu-6
 - **Start local app:** `npm run dev`
 - **Run tests:** `npm test`
 - **Lint + Typecheck + Build:** `npm run lint; npm run typecheck; npm run build`

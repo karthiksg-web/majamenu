@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   BarChart3,
+  Bell,
+  BellOff,
   BookOpen,
   ClipboardList,
   LayoutDashboard,
@@ -19,6 +21,7 @@ import { BrandLogo } from './BrandLogo';
 import { FirebaseBanner } from './FirebaseBanner';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/contexts/AuthContext';
+import { OrderAlertProvider, useOptionalOrderAlerts } from '@/contexts/OrderAlertContext';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -32,15 +35,23 @@ const navItems = [
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ];
 
-export function DashboardLayout() {
+function DashboardShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { profile, restaurants, activeRestaurant, setActiveRestaurantId, isSuperAdmin, signOut } =
     useAuth();
+  const orderAlerts = useOptionalOrderAlerts();
+  const pendingCount = orderAlerts?.pendingCount ?? 0;
+  const soundEnabled = orderAlerts?.prefs.enabled ?? true;
   const navigate = useNavigate();
 
   const handleLogout = async () => {
     await signOut();
     navigate('/login');
+  };
+
+  const handleToggleSound = () => {
+    if (!orderAlerts) return;
+    orderAlerts.updatePrefs({ enabled: !soundEnabled });
   };
 
   const sidebarContent = (
@@ -79,6 +90,7 @@ export function DashboardLayout() {
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const isOrdersItem = item.to === '/app/orders';
           return (
             <NavLink
               key={item.to}
@@ -95,7 +107,12 @@ export function DashboardLayout() {
               }
             >
               <Icon className="h-4 w-4 shrink-0" />
-              {item.label}
+              <span className="flex-1 truncate">{item.label}</span>
+              {isOrdersItem && pendingCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white animate-pulse">
+                  {pendingCount}
+                </span>
+              )}
             </NavLink>
           );
         })}
@@ -126,6 +143,28 @@ export function DashboardLayout() {
       </nav>
 
       <div className="border-t border-slate-200 p-3 space-y-2">
+        {orderAlerts && activeRestaurant && (
+          <button
+            type="button"
+            onClick={handleToggleSound}
+            className={cn(
+              'flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+              soundEnabled
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+            )}
+          >
+            <span className="flex items-center gap-2">
+              {soundEnabled ? (
+                <Bell className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <BellOff className="h-3.5 w-3.5 text-slate-400" />
+              )}
+              QR Order Sound
+            </span>
+            <span className="font-semibold">{soundEnabled ? 'ON' : 'Muted'}</span>
+          </button>
+        )}
         <InstallAppButton className="w-full justify-center" />
         <div className="rounded-lg bg-slate-50 px-3 py-2">
           <p className="truncate text-sm font-semibold text-slate-800">
@@ -177,14 +216,33 @@ export function DashboardLayout() {
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
             >
               <MenuIcon className="h-5 w-5" />
+              {pendingCount > 0 && (
+                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />
+              )}
             </button>
             <span className="font-display text-base font-bold text-brand-600">
               Maja<span className="text-crimson-600">Menu</span>
             </span>
-            <InstallAppButton size="sm" variant="ghost" />
+            <div className="flex items-center gap-1">
+              {orderAlerts && activeRestaurant && (
+                <button
+                  type="button"
+                  onClick={handleToggleSound}
+                  aria-label={soundEnabled ? 'Mute QR order sound' : 'Enable QR order sound'}
+                  className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                >
+                  {soundEnabled ? (
+                    <Bell className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <BellOff className="h-4 w-4 text-slate-400" />
+                  )}
+                </button>
+              )}
+              <InstallAppButton size="sm" variant="ghost" />
+            </div>
           </header>
 
           <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">
@@ -193,5 +251,13 @@ export function DashboardLayout() {
         </div>
       </div>
     </div>
+  );
+}
+
+export function DashboardLayout() {
+  return (
+    <OrderAlertProvider>
+      <DashboardShell />
+    </OrderAlertProvider>
   );
 }
