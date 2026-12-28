@@ -133,7 +133,15 @@ export function buildTicketLines(
 
   lines.push(twoCol(`Order #${ticket.orderNumber}`, ticket.orderType, width));
   if (ticket.tableLabel) {
-    lines.push(twoCol(`Table: ${ticket.tableLabel}`, formatDateTime(ticket.createdAt), width));
+    const cleanTable = ticket.tableLabel.trim();
+    const tableText = /^table\b/i.test(cleanTable) ? cleanTable : `Table: ${cleanTable}`;
+    const dateText = formatDateTime(ticket.createdAt);
+    if (width <= 32 || tableText.length + dateText.length + 1 > width) {
+      lines.push(padRight(tableText, width));
+      lines.push(padRight(dateText, width));
+    } else {
+      lines.push(twoCol(tableText, dateText, width));
+    }
   } else {
     lines.push(padRight(formatDateTime(ticket.createdAt), width));
   }
@@ -164,7 +172,9 @@ export function buildTicketLines(
         wrapText(`${qtyPrefix}${itemLabel}`, width).forEach((l) => lines.push(l));
       }
       if (item.notes) {
-        wrapText(`     * Note: ${item.notes}`, width).forEach((l) => lines.push(l));
+        wrapText(`* Note: ${item.notes}`, Math.max(12, width - 3)).forEach((l) =>
+          lines.push(`   ${l}`)
+        );
       }
     });
   }
@@ -230,6 +240,8 @@ export function buildEscPosBytes(
   pushBytes([ESC, 0x40]);
   // Select Font A (standard)
   pushBytes([ESC, 0x4d, 0x00]);
+  // Leading feed lines wake up thermal head & clear unprintable top dead-zone so line 1 never clips
+  pushBytes([LF, LF]);
 
   const lines = buildTicketLines(printer, restaurant, ticket, true);
   const copies = Math.max(1, Math.min(5, printer.copies || 1));

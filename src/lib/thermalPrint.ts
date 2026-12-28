@@ -133,15 +133,16 @@ function printViaBrowserDialog(
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 8px;
+    padding: 6mm 2mm 8mm 2mm;
     background: #fff;
     color: #000;
     font-family: "Courier New", Courier, monospace;
   }
   .ticket {
-    width: ${widthMm};
-    max-width: 100%;
+    width: 100%;
+    max-width: ${widthMm};
     margin: 0 auto;
+    padding-top: 2mm;
     font-size: ${fontSize};
     line-height: 1.35;
     white-space: pre-wrap;
@@ -153,7 +154,8 @@ function printViaBrowserDialog(
     page-break-after: always;
   }
   @media print {
-    body { padding: 0; }
+    /* Keep safe top/bottom padding so thermal printers do not clip the very first line */
+    body { padding: 6mm 2mm 8mm 2mm; }
     .cut { border-top: none; margin: 0; }
   }
 </style>

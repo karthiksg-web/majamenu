@@ -93,6 +93,10 @@ describe('ESC/POS ticket builder', () => {
     expect(bytes[0]).toBe(0x1b);
     expect(bytes[1]).toBe(0x40);
 
+    // Feeds leading blank lines before bold header so thermal head never clips line 1
+    expect(bytes[5]).toBe(0x0a);
+    expect(bytes[6]).toBe(0x0a);
+
     // Ends with partial cut command GS V 66 0 (0x1D 0x56 0x42 0x00)
     expect(bytes[bytes.length - 4]).toBe(0x1d);
     expect(bytes[bytes.length - 3]).toBe(0x56);
@@ -103,6 +107,18 @@ describe('ESC/POS ticket builder', () => {
     const decoded = new TextDecoder().decode(bytes);
     expect(decoded).toContain('Rs.');
     expect(decoded).not.toContain('₹');
+  });
+
+  it('prints Table label on its own line on 58mm rolls without truncating', () => {
+    const narrowPrinter: ThermalPrinter = {
+      ...basePrinter,
+      paperWidth: 58,
+    };
+    const text = buildTicketLines(narrowPrinter, restaurant, createSampleTicket(), false).join(
+      '\n'
+    );
+    expect(text).toContain('Table 4');
+    expect(text).not.toContain('Table: Tab');
   });
 
   it('skips Bar printer when an order contains no matching category items', () => {
