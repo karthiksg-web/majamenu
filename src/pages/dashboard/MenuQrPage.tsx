@@ -30,6 +30,7 @@ export function MenuQrPage() {
   const qrCanvasRef = useRef<HTMLDivElement | null>(null);
 
   const [includeLogo, setIncludeLogo] = useState(true);
+  const [pdfLayout, setPdfLayout] = useState<'a5_stand' | 'table_tent' | 'sticker_grid'>('a5_stand');
   const [newLabel, setNewLabel] = useState('');
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
 
@@ -85,6 +86,87 @@ export function MenuQrPage() {
     const canvas = qrCanvasRef.current?.querySelector('canvas');
     if (!canvas || !activeQr || !activeRestaurant || !menu) return;
     const imgData = canvas.toDataURL('image/png');
+
+    if (pdfLayout === 'table_tent') {
+      // A4 folded table tent: top panel upside-down so both sides stand upright when folded in half
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const drawPanel = (yOffset: number) => {
+        pdf.setFillColor(43, 42, 123);
+        pdf.rect(0, yOffset, 210, 26, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFontSize(18);
+        pdf.text(activeRestaurant.name, 105, yOffset + 12, { align: 'center' });
+        pdf.setFontSize(11);
+        pdf.text(menu.name, 105, yOffset + 20, { align: 'center' });
+        pdf.setTextColor(15, 23, 42);
+        pdf.setFontSize(14);
+        pdf.text('Scan to View Our Menu', 105, yOffset + 40, { align: 'center' });
+        pdf.addImage(imgData, 'PNG', 70, yOffset + 46, 70, 70);
+        pdf.setFontSize(10);
+        pdf.setTextColor(71, 85, 105);
+        pdf.text(activeQr.label, 105, yOffset + 125, { align: 'center' });
+        pdf.setFontSize(8);
+        pdf.text(qrUrl, 105, yOffset + 132, { align: 'center' });
+        pdf.setFontSize(8);
+        pdf.setTextColor(43, 42, 123);
+        pdf.text('Powered by MenuMedia', 105, yOffset + 141, { align: 'center' });
+      };
+      // Bottom side (front)
+      drawPanel(148.5);
+      // Fold guide
+      pdf.setDrawColor(148, 163, 184);
+      pdf.setLineDashPattern([3, 3], 0);
+      pdf.line(0, 148.5, 210, 148.5);
+      pdf.setFontSize(7);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text('FOLD HERE', 105, 146.5, { align: 'center' });
+      // Second copy upright on top half for easy cut/fold printing
+      drawPanel(0);
+      pdf.save(`${activeRestaurant.slug}-${menu.slug}-table-tent-a4.pdf`);
+      toast.success('Folded Table Tent PDF (A4) downloaded!');
+      return;
+    }
+
+    if (pdfLayout === 'sticker_grid') {
+      // A4 2x2 grid of 4 table stickers with light crop borders
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const cellW = 92;
+      const cellH = 128;
+      const positions = [
+        [10, 14],
+        [108, 14],
+        [10, 152],
+        [108, 152],
+      ];
+      positions.forEach(([x, y]) => {
+        pdf.setDrawColor(203, 213, 225);
+        pdf.rect(x, y, cellW, cellH);
+        pdf.setFillColor(43, 42, 123);
+        pdf.rect(x, y, cellW, 18, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFontSize(12);
+        pdf.text(activeRestaurant.name, x + cellW / 2, y + 9, { align: 'center' });
+        pdf.setFontSize(8);
+        pdf.text(menu.name, x + cellW / 2, y + 14.5, { align: 'center' });
+        pdf.setTextColor(15, 23, 42);
+        pdf.setFontSize(10);
+        pdf.text('Scan for Menu', x + cellW / 2, y + 28, { align: 'center' });
+        pdf.addImage(imgData, 'PNG', x + 15, y + 32, 62, 62);
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(71, 85, 105);
+        pdf.text(activeQr.label, x + cellW / 2, y + 102, { align: 'center' });
+        pdf.setFontSize(6.5);
+        pdf.text(qrUrl, x + cellW / 2, y + 109, { align: 'center' });
+        pdf.setTextColor(43, 42, 123);
+        pdf.setFontSize(7);
+        pdf.text('MenuMedia', x + cellW / 2, y + 121, { align: 'center' });
+      });
+      pdf.save(`${activeRestaurant.slug}-${menu.slug}-stickers-4up-a4.pdf`);
+      toast.success('4-Up Sticker Sheet PDF (A4) downloaded!');
+      return;
+    }
+
+    // Default A5 stand (1-up)
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
 
     pdf.setFillColor(43, 42, 123);
@@ -110,8 +192,8 @@ export function MenuQrPage() {
     pdf.setTextColor(43, 42, 123);
     pdf.text('Powered by MenuMedia — Your menu. One scan away.', 74, 192, { align: 'center' });
 
-    pdf.save(`${activeRestaurant.slug}-${menu.slug}-qr-stand.pdf`);
-    toast.success('Print-ready PDF downloaded!');
+    pdf.save(`${activeRestaurant.slug}-${menu.slug}-qr-stand-a5.pdf`);
+    toast.success('Print-ready PDF (A5) downloaded!');
   };
 
   if (!menu || !activeRestaurant) {
@@ -221,6 +303,22 @@ export function MenuQrPage() {
                 </a>
               </div>
 
+              <div className="w-full space-y-1.5">
+                <Label htmlFor="pdf-layout">PDF Print Layout</Label>
+                <select
+                  id="pdf-layout"
+                  value={pdfLayout}
+                  onChange={(e) =>
+                    setPdfLayout(e.target.value as 'a5_stand' | 'table_tent' | 'sticker_grid')
+                  }
+                  className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+                >
+                  <option value="a5_stand">A5 Counter Stand (1-up)</option>
+                  <option value="table_tent">A4 Folded Table Tent (2-panel)</option>
+                  <option value="sticker_grid">A4 Sticker Sheet (2×2 / 4-up)</option>
+                </select>
+              </div>
+
               <div className="grid w-full grid-cols-2 gap-3">
                 <Button onClick={downloadPng}>
                   <Download className="h-4 w-4" />
@@ -228,7 +326,7 @@ export function MenuQrPage() {
                 </Button>
                 <Button variant="outline" onClick={downloadPdf}>
                   <FileText className="h-4 w-4" />
-                  Print PDF (A5)
+                  Download PDF
                 </Button>
               </div>
             </CardContent>

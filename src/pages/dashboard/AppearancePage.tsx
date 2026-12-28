@@ -1,27 +1,36 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { updateRestaurantAppearance } from '@/services/restaurantService';
 import { MENU_THEMES } from '@/lib/utils';
 import type { MenuThemeId, RestaurantAppearance } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/Badge';
 import { Label, Select } from '@/components/ui/FormControls';
+
+const DEFAULT_THEME_STATE: RestaurantAppearance = {
+  theme: 'classic',
+  primaryColor: '#2B2A7B',
+  backgroundColor: '#F8FAFC',
+  fontPairing: 'modern',
+  cardLayout: 'list',
+  imageAspectRatio: 'square',
+};
 
 export function AppearancePage() {
   const { activeRestaurant, refreshRestaurants } = useAuth();
-  const [appearance, setAppearance] = useState<RestaurantAppearance>(
-    activeRestaurant?.appearance ?? {
-      theme: 'classic',
-      primaryColor: '#2B2A7B',
-      backgroundColor: '#F8FAFC',
-      fontPairing: 'modern',
-      cardLayout: 'list',
-      imageAspectRatio: 'square',
-    }
-  );
+  const savedAppearance = activeRestaurant?.appearance ?? DEFAULT_THEME_STATE;
+  const [appearance, setAppearance] = useState<RestaurantAppearance>(savedAppearance);
   const [saving, setSaving] = useState(false);
+
+  const isDirty = useMemo(
+    () => JSON.stringify(appearance) !== JSON.stringify(savedAppearance),
+    [appearance, savedAppearance]
+  );
+  useUnsavedChanges(isDirty);
 
   if (!activeRestaurant) {
     return (
@@ -50,14 +59,28 @@ export function AppearancePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Appearance</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-900">Appearance</h1>
+            {isDirty && (
+              <Badge variant="warning" role="status" aria-live="polite">
+                Unsaved changes
+              </Badge>
+            )}
+          </div>
           <p className="mt-1 text-sm text-slate-600">
             Choose a clean theme and layout optimized for mobile food discovery.
           </p>
         </div>
-        <Button onClick={() => void handleSave()} loading={saving}>
-          Save Appearance
-        </Button>
+        <div className="flex items-center gap-2">
+          {isDirty && (
+            <Button variant="outline" onClick={() => setAppearance(savedAppearance)}>
+              Discard
+            </Button>
+          )}
+          <Button onClick={() => void handleSave()} loading={saving} disabled={!isDirty}>
+            Save Appearance
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -73,6 +96,7 @@ export function AppearancePage() {
               <button
                 key={id}
                 type="button"
+                aria-pressed={selected}
                 onClick={() =>
                   setAppearance((prev) => ({
                     ...prev,

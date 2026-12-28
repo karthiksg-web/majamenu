@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Clock,
+  Copy,
   Edit3,
   ExternalLink,
   Plus,
@@ -16,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   createMenu,
   deleteMenu,
+  duplicateMenu,
   fetchRestaurantCategoryCounts,
   fetchRestaurantItemCounts,
   fetchRestaurantMenus,
@@ -128,6 +130,16 @@ export function MenusListPage() {
       invalidate();
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : 'Could not delete menu.'),
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (menu: Menu) => duplicateMenu(menu),
+    onSuccess: (copy) => {
+      toast.success(`Duplicated as "${copy.name}" (Draft).`);
+      invalidate();
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : 'Could not duplicate menu.'),
   });
 
   const filteredMenus = useMemo(() => {
@@ -328,6 +340,17 @@ export function MenusListPage() {
                       }
                     >
                       {menu.isPublished ? 'Unpublish' : 'Publish'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={duplicateMutation.isPending && duplicateMutation.variables?.id === menu.id}
+                      onClick={() => duplicateMutation.mutate(menu)}
+                      aria-label={`Duplicate ${menu.name}`}
+                      title="Duplicate menu with categories & dishes"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
                     </Button>
                     <Button
                       size="sm"

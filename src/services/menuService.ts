@@ -308,6 +308,78 @@ export async function deleteMenuItem(itemId: string): Promise<void> {
   await deleteDoc(doc(db, 'menu_items', itemId));
 }
 
+export async function reorderMenuItems(orderedIds: string[]): Promise<void> {
+  const db = getFirebaseDb();
+  const batch = writeBatch(db);
+  const now = Date.now();
+  orderedIds.forEach((id, index) => {
+    batch.update(doc(db, 'menu_items', id), { sortOrder: index, updatedAt: now });
+  });
+  await batch.commit();
+}
+
+/**
+ * Duplicates a menu along with all its categories and dishes into a new Draft menu.
+ */
+export async function duplicateMenu(source: Menu): Promise<Menu> {
+  const db = getFirebaseDb();
+  const newMenu = await createMenu({
+    restaurantId: source.restaurantId,
+    restaurantSlug: source.restaurantSlug,
+    name: `${source.name} (Copy)`,
+    description: source.description,
+    language: source.language,
+    theme: source.theme,
+    coverUrl: source.coverUrl,
+  });
+
+  const [sourceCats, sourceItems] = await Promise.all([
+    fetchMenuCategories(source.id),
+    fetchMenuItems(source.id),
+  ]);
+
+  if (sourceCats.length === 0 && sourceItems.length === 0) {
+    return newMenu;
+  }
+
+  const batch = writeBatch(db);
+  const now = Date.now();
+  const catIdMap = new Map<string, string>();
+
+  sourceCats.forEach((cat) => {
+    const newCatRef = doc(collection(db, 'categories'));
+    catIdMap.set(cat.id, newCatRef.id);
+    batch.set(newCatRef, {
+      id: newCatRef.id,
+      menuId: newMenu.id,
+      restaurantId: source.restaurantId,
+      name: cat.name,
+      description: cat.description,
+      sortOrder: cat.sortOrder,
+      isVisible: cat.isVisible,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  sourceItems.forEach((item) => {
+    const mappedCatId = catIdMap.get(item.categoryId);
+    if (!mappedCatId) return;
+    const newItemRef = doc(collection(db, 'menu_items'));
+    batch.set(newItemRef, {
+      ...item,
+      id: newItemRef.id,
+      menuId: newMenu.id,
+      categoryId: mappedCatId,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  await batch.commit();
+  return newMenu;
+}
+
 export async function duplicateMenuItem(item: MenuItem, targetCategoryId: string, sortOrder: number): Promise<MenuItem> {
   return createMenuItem({
     menuId: item.menuId,

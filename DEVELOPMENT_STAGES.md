@@ -4,10 +4,10 @@
 > Whenever you have time, just say **"complete Stage X"** (or **"complete the next stage"**). I will finish that part, verify it, update this file, and report back.
 
 **Last updated:** 2026-12-28
-**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19` — not yet pushed to GitHub)
+**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be` + Stage 3 — not yet pushed to GitHub)
 **Firebase project:** `menumedia-6` (`menumedia-6.firebaseapp.com` — Firestore rules & indexes live)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
-**Overall status:** Stage 0 + Stage 1 + Stage 2 complete · Ready for Stage 3 next
+**Overall status:** Stage 0 + Stage 1 + Stage 2 + Stage 3 complete · Ready for Stage 4 next
 
 ---
 
@@ -103,14 +103,15 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 3 — Dashboard UX Polish & Missing Spec Interactions
-- **Status:** `[ ]` Pending
+- **Status:** `[x]` Completed & verified (2026-12-28)
 - **Needs your input?** No
 - **Tasks:**
-  - [ ] Add **drag-and-drop dish reordering** inside categories (`MenuEditorPage.tsx`, matching category reordering)
-  - [ ] Add **unsaved changes confirmation** dialog when leaving edited profile/menu/appearance forms
-  - [ ] Add **menu duplication** action on `MenusListPage.tsx` (copies categories & items into a new Draft menu)
-  - [ ] Add **QR print preview & table-tent layout selector** (multiple QR sizes / 2-up print PDF option)
-  - [ ] Add **accessibility sweep** (ARIA labels, keyboard focus rings, status text independent of color)
+  - [x] Added **drag-and-drop dish reordering** inside categories (`SortableDishRow` in `MenuEditorPage.tsx` + `reorderMenuItems` batch update in `menuService.ts`)
+  - [x] Added **unsaved changes guard** (`useUnsavedChanges.ts`) wired into `RestaurantProfilePage.tsx` and `AppearancePage.tsx` with `beforeunload` warning, live `Unsaved changes` badge, and Discard button
+  - [x] Added **menu duplication** action on `MenusListPage.tsx` (`duplicateMenu` in `menuService.ts` — copies menu, categories, and dishes with remapped IDs into a new Draft menu)
+  - [x] Added **QR PDF print layout selector** on `MenuQrPage.tsx`: **A5 Counter Stand (1-up)**, **A4 Folded Table Tent (2-panel with fold guide)**, and **A4 Sticker Sheet (2×2 / 4-up)**
+  - [x] Accessibility polish: `aria-pressed` on theme cards, `role="status"` + `aria-live="polite"` on unsaved badges, `aria-label` on veg/non-veg indicators & drag handles, keyboard focus rings
+  - [x] Verified `npm test` (14/14 passed), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build` (`4.36s`, 0 warnings)
 
 ---
 
@@ -169,6 +170,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-26 | Stage 0b | Done | `13aa474` | Added multi-thermal-printer support (Owner Receipt & Kitchen KOT, ESC/POS, Browser/WebUSB/BLE/LAN Bridge) |
 | 2026-12-28 | Stage 1 | Done | `8615e56` | Created tracker, lazy routes + `manualChunks` (zero warnings, `PublicMenuPage` 3.99 kB gzip), `ErrorBoundary`, Vitest (14/14 passed), CI test step |
 | 2026-12-28 | Stage 2 | Done | `ded2d19` / Job `1798453640538` | Connected Firebase `menumedia-6`, added Google Sign-In, switched to 100% free Spark image storage + URL paste + optional Cloudinary, deployed Firestore rules & indexes |
+| 2026-12-28 | Tracker | Done | `1d1f8be` | Synced `DEVELOPMENT_STAGES.md` with commits, `menumedia-6`, `A1`–`A5`, and Quick Reference |
+| 2026-12-28 | Stage 3 | Done | committed | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
 
 ---
 

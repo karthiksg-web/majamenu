@@ -40,6 +40,7 @@ import {
   fetchMenuCategories,
   fetchMenuItems,
   reorderCategories,
+  reorderMenuItems,
   setMenuActive,
   setMenuPublished,
   updateCategory,
@@ -128,6 +129,124 @@ function SortableCategoryRow({
   );
 }
 
+function SortableDishRow({
+  item,
+  currency,
+  onToggleAvailable,
+  onEdit,
+  onDuplicate,
+  onDelete,
+}: {
+  item: MenuItem;
+  currency: string;
+  onToggleAvailable: (next: boolean) => void;
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
+    id: item.id,
+  });
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+  const food = FOOD_TYPE_META[item.foodType];
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3 ${
+        item.isAvailable ? 'bg-white' : 'bg-slate-50 opacity-75'
+      }`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        className="cursor-grab text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+        aria-label={`Reorder ${item.name}`}
+      >
+        <GripVertical className="h-4 w-4" />
+      </button>
+
+      {item.imageUrl ? (
+        <img
+          src={item.imageUrl}
+          alt={item.name}
+          className="h-16 w-16 shrink-0 rounded-lg object-cover"
+        />
+      ) : (
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] text-slate-400">
+          No photo
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border ${food.color}`}
+            title={food.label}
+            aria-label={food.label}
+          >
+            <span className={`h-2 w-2 rounded-full ${food.dot}`} />
+          </span>
+          <p className="font-semibold text-slate-900">{item.name}</p>
+          {!item.isAvailable && <Badge variant="danger">Sold Out</Badge>}
+          {item.labels.map((lbl) => (
+            <span
+              key={lbl}
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${DISH_LABEL_META[lbl].className}`}
+            >
+              {DISH_LABEL_META[lbl].label}
+            </span>
+          ))}
+        </div>
+        <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+          {item.description || 'No description'}
+        </p>
+        <p className="mt-1 text-sm font-bold text-brand-700">
+          {formatCurrency(item.price, currency)}
+          {item.portionDetails && (
+            <span className="ml-1.5 text-xs font-normal text-slate-400">
+              · {item.portionDetails}
+            </span>
+          )}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Switch
+          label={`Availability for ${item.name}`}
+          checked={item.isAvailable}
+          onCheckedChange={onToggleAvailable}
+        />
+        <Button size="icon" variant="ghost" onClick={onEdit} aria-label={`Edit ${item.name}`}>
+          <Edit3 className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={onDuplicate}
+          aria-label={`Duplicate ${item.name}`}
+        >
+          <Copy className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="text-red-600 hover:bg-red-50"
+          onClick={onDelete}
+          aria-label={`Delete ${item.name}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function MenuEditorPage() {
   const { menuId } = useParams<{ menuId: string }>();
   const { activeRestaurant } = useAuth();
@@ -136,6 +255,7 @@ export function MenuEditorPage() {
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [orderedCats, setOrderedCats] = useState<Category[]>([]);
+  const [orderedDishIds, setOrderedDishIds] = useState<string[]>([]);
 
   // Modals
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -205,11 +325,20 @@ export function MenuEditorPage() {
 
   const menu = menuQuery.data;
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
-  const visibleItems = useMemo(
-    () =>
-      selectedCategoryId ? items.filter((i) => i.categoryId === selectedCategoryId) : items,
-    [items, selectedCategoryId]
-  );
+  const visibleItems = useMemo(() => {
+    const filtered = selectedCategoryId
+      ? items.filter((i) => i.categoryId === selectedCategoryId)
+      : items;
+    if (orderedDishIds.length === 0) return filtered;
+    const rank = new Map(orderedDishIds.map((id, idx) => [id, idx]));
+    return [...filtered].sort(
+      (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+    );
+  }, [items, selectedCategoryId, orderedDishIds]);
+
+  useEffect(() => {
+    setOrderedDishIds([]);
+  }, [selectedCategoryId]);
 
   const itemCountByCat = useMemo(() => {
     const map: Record<string, number> = {};
@@ -346,6 +475,23 @@ export function MenuEditorPage() {
     void reorderCategories(updated.map((c) => c.id))
       .then(() => toast.success('Category order saved.'))
       .catch(() => toast.error('Could not save order.'));
+  };
+
+  const handleDishDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const currentIds = visibleItems.map((i) => i.id);
+    const oldIndex = currentIds.indexOf(String(active.id));
+    const newIndex = currentIds.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0) return;
+    const nextIds = arrayMove(currentIds, oldIndex, newIndex);
+    setOrderedDishIds(nextIds);
+    void reorderMenuItems(nextIds)
+      .then(() => {
+        toast.success('Dish order saved.');
+        invalidateAll();
+      })
+      .catch(() => toast.error('Could not save dish order.'));
   };
 
   const handleItemImageUpload = async (file: File | undefined) => {
@@ -540,109 +686,45 @@ export function MenuEditorPage() {
                 </Button>
               </div>
             ) : (
-              visibleItems.map((item) => {
-                const food = FOOD_TYPE_META[item.foodType];
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3 ${
-                      item.isAvailable ? 'bg-white' : 'bg-slate-50 opacity-75'
-                    }`}
-                  >
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] text-slate-400">
-                        No photo
-                      </div>
-                    )}
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`inline-flex h-4 w-4 items-center justify-center rounded-sm border ${food.color}`}
-                          title={food.label}
-                        >
-                          <span className={`h-2 w-2 rounded-full ${food.dot}`} />
-                        </span>
-                        <p className="font-semibold text-slate-900">{item.name}</p>
-                        {!item.isAvailable && <Badge variant="danger">Sold Out</Badge>}
-                        {item.labels.map((lbl) => (
-                          <span
-                            key={lbl}
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${DISH_LABEL_META[lbl].className}`}
-                          >
-                            {DISH_LABEL_META[lbl].label}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
-                        {item.description || 'No description'}
-                      </p>
-                      <p className="mt-1 text-sm font-bold text-brand-700">
-                        {formatCurrency(item.price, activeRestaurant.currency)}
-                        {item.portionDetails && (
-                          <span className="ml-1.5 text-xs font-normal text-slate-400">
-                            · {item.portionDetails}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <Switch
-                        label={`Availability for ${item.name}`}
-                        checked={item.isAvailable}
-                        onCheckedChange={(next) => {
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDishDragEnd}
+              >
+                <SortableContext
+                  items={visibleItems.map((i) => i.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-3">
+                    {visibleItems.map((item) => (
+                      <SortableDishRow
+                        key={item.id}
+                        item={item}
+                        currency={activeRestaurant.currency}
+                        onToggleAvailable={(next) => {
                           void updateMenuItem(item.id, { isAvailable: next }).then(() => {
                             toast.success(next ? 'Marked available.' : 'Marked sold out.');
                             invalidateAll();
                           });
                         }}
-                      />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => openItemModal(item)}
-                        aria-label={`Edit ${item.name}`}
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
+                        onEdit={() => openItemModal(item)}
+                        onDuplicate={() => {
                           void duplicateMenuItem(item, item.categoryId, items.length).then(() => {
                             toast.success('Dish duplicated.');
                             invalidateAll();
                           });
                         }}
-                        aria-label={`Duplicate ${item.name}`}
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="text-red-600 hover:bg-red-50"
-                        onClick={() => {
+                        onDelete={() => {
                           void deleteMenuItem(item.id).then(() => {
                             toast.success('Dish deleted.');
                             invalidateAll();
                           });
                         }}
-                        aria-label={`Delete ${item.name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                      />
+                    ))}
                   </div>
-                );
-              })
+                </SortableContext>
+              </DndContext>
             )}
           </CardContent>
         </Card>

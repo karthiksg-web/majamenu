@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Upload, CheckCircle2, Globe } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { Badge } from '@/components/ui/Badge';
 import {
   createRestaurant,
   isSlugAvailable,
@@ -44,6 +46,45 @@ export function RestaurantProfilePage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<'logo' | 'cover' | null>(null);
   const [slugStatus, setSlugStatus] = useState<'idle' | 'available' | 'taken'>('idle');
+
+  const isDirty = useMemo(() => {
+    if (!activeRestaurant) {
+      return Boolean(name.trim() || description.trim() || phone.trim());
+    }
+    return (
+      name !== activeRestaurant.name ||
+      businessType !== activeRestaurant.businessType ||
+      description !== activeRestaurant.description ||
+      phone !== activeRestaurant.phone ||
+      whatsapp !== (activeRestaurant.whatsapp ?? '') ||
+      address !== activeRestaurant.address ||
+      city !== activeRestaurant.city ||
+      stateName !== activeRestaurant.state ||
+      country !== activeRestaurant.country ||
+      timezone !== activeRestaurant.timezone ||
+      currency !== activeRestaurant.currency ||
+      openingHours !== (activeRestaurant.openingHours ?? '') ||
+      logoUrl !== (activeRestaurant.logoUrl ?? '') ||
+      coverUrl !== (activeRestaurant.coverUrl ?? '')
+    );
+  }, [
+    activeRestaurant,
+    name,
+    businessType,
+    description,
+    phone,
+    whatsapp,
+    address,
+    city,
+    stateName,
+    country,
+    timezone,
+    currency,
+    openingHours,
+    logoUrl,
+    coverUrl,
+  ]);
+  useUnsavedChanges(isDirty);
 
   useEffect(() => {
     if (activeRestaurant) {
@@ -173,9 +214,16 @@ export function RestaurantProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          {isEditing ? 'Restaurant Profile' : 'Create Restaurant Profile'}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold text-slate-900">
+            {isEditing ? 'Restaurant Profile' : 'Create Restaurant Profile'}
+          </h1>
+          {isDirty && (
+            <Badge variant="warning" role="status" aria-live="polite">
+              Unsaved changes
+            </Badge>
+          )}
+        </div>
         <p className="mt-1 text-sm text-slate-600">
           This identity appears at the top of every public menu your customers scan.
         </p>
