@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   BarChart3,
   BookOpen,
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
@@ -26,6 +27,7 @@ const navItems = [
   { to: '/app/menus', label: 'Menus', icon: BookOpen },
   { to: '/app/appearance', label: 'Appearance', icon: Palette },
   { to: '/app/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/app/orders', label: 'Orders & KOT', icon: ClipboardList },
   { to: '/app/printers', label: 'Thermal Printers', icon: Printer },
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ];

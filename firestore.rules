@@ -230,5 +230,16 @@ service cloud.firestore {
       allow update: if canManageRestaurant(resource.data.restaurantId);
       allow delete: if canManageRestaurant(resource.data.restaurantId);
     }
+
+    // Orders / Counter & Staff KOT tickets
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && canReadRestaurantPrivate(resource.data.restaurantId);
+      allow create: if isSignedIn()
+        && canManageAvailability(request.resource.data.restaurantId)
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0;
+      allow update: if isSignedIn() && canManageAvailability(resource.data.restaurantId);
+      allow delete: if canManageRestaurant(resource.data.restaurantId);
+    }
   }
 }

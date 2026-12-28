@@ -89,6 +89,16 @@ MenuMedia standardizes on **Firebase Authentication**, **Cloud Firestore**, and 
 - Optional receipt notes: `headerNote`, `footerNote`
 - `createdAt`, `updatedAt`: epoch ms
 
+### `orders/{orderId}`
+- `id`, `restaurantId`, `orderNumber` (e.g. `ORD-4821`)
+- `orderType`: `'Dine-In' | 'Takeaway' | 'Counter'`
+- `tableLabel`, `customerName`, `notes`
+- `items`: `{ name, quantity, unitPrice, category?, portion?, notes? }[]`
+- `subtotal`, `taxPercent`, `discountAmount`, `total`
+- `status`: `'new' | 'preparing' | 'ready' | 'completed' | 'cancelled'`
+- `printedPrinters`: string[] (audit of which thermal printers received tickets)
+- `createdByUid`, `createdByName`, `createdAt`, `updatedAt`
+
 ### `abuse_reports/{reportId}`
 - Public create, superadmin read/manage.
 

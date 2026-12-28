@@ -13,6 +13,7 @@ Security rules live in `firestore.rules` and `storage.rules`.
 7. **QR Privacy:** `qr_codes` supports `get` for single code resolution while blocking public `list` enumeration.
 8. **Zero Secrets in Frontend:** Never commit `.env` or Firebase Admin SDK service-account keys.
 9. **Thermal Printer Isolation:** `printers` documents can only be created/updated/deleted by the restaurant owner (`canManageRestaurant`). Active staff can read printer configs to route future KOT tickets.
+10. **Order & KOT Security:** `orders` can only be created/updated by the owner or active staff (`canManageAvailability`), require numeric `total >= 0`, and can only be deleted by the restaurant owner.
 
 ## Hardening Before Large Public Launch
 

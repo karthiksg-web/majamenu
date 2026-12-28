@@ -58,6 +58,9 @@ const AppearancePage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import('@/pages/dashboard/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
 );
+const OrdersPage = lazy(() =>
+  import('@/pages/dashboard/OrdersPage').then((m) => ({ default: m.OrdersPage }))
+);
 const PrintersPage = lazy(() =>
   import('@/pages/dashboard/PrintersPage').then((m) => ({ default: m.PrintersPage }))
 );
@@ -126,12 +129,23 @@ export function App() {
               <Route path="menus/:menuId/qr" element={<MenuQrPage />} />
               <Route path="appearance" element={<AppearancePage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
+              <Route path="orders" element={<OrdersPage />} />
               <Route path="printers" element={<PrintersPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
 
-            {/* Staff Sub-Platform (Phase 2 Role-Based Portal) */}
+            {/* Staff Sub-Platform (Role-Based Portal) */}
             <Route path="/staff" element={<StaffPortalPage />} />
+            <Route
+              path="/staff/orders"
+              element={
+                <ProtectedRoute>
+                  <div className="mx-auto max-w-6xl p-4 sm:p-6">
+                    <OrdersPage />
+                  </div>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Superadmin Console */}
             <Route

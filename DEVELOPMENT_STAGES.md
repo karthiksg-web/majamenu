@@ -4,10 +4,10 @@
 > Whenever you have time, just say **"complete Stage X"** (or **"complete the next stage"**). I will finish that part, verify it, update this file, and report back.
 
 **Last updated:** 2026-12-28
-**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620` + Stage 4 — not yet pushed to GitHub)
+**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620`, `60dae51`, `d61b365` + Stage 5 — not yet pushed to GitHub)
 **Firebase project:** `menumedia-6` (`https://menumedia.web.app/` LIVE — Firestore rules, indexes & Hosting deployed!)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
-**Overall status:** Stage 0–4 complete · Ready for Stage 5 (Orders + Auto-Print Routing) next
+**Overall status:** Stage 0–5 complete (live at https://menumedia.web.app/) · Ready for Stage 6 next
 
 ---
 
@@ -117,7 +117,7 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 4 — Staff Sub-Platform (`/staff`) Live Role-Based Workspace
-- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Status:** `[x]` Completed & verified (`60dae51`, 2026-12-28)
 - **Needs your input?** No
 - **Tasks:**
   - [x] Tamper-proof invite claiming in `firestore.rules` + `restaurantService.ts` (`fetchMyStaffMemberships`, `acceptStaffInvite` creating `{restaurantId}_{uid}` without allowing role escalation, `updateStaffMemberRole`, `revokeStaffMember`)
@@ -131,15 +131,16 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 5 — Order Taking & Multi-Printer Auto-Routing (Owner + Kitchen KOT)
-- **Status:** `[ ]` Pending
-- **Needs your input?** Confirm if you want counter/staff order entry first or customer QR ordering too
+- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Needs your input?** No (Counter / Staff order entry implemented; public QR menus stay simple & ad-free)
 - **Tasks:**
-  - [ ] Add `orders` collection schema & Firestore security rules
-  - [ ] Build lightweight **Order / Counter Ticket screen** (`/app/orders` & `/staff/orders`) reading directly from live menu items
-  - [ ] Auto-dispatch ticket on order submit to:
-    - Enabled **Owner Receipt** printer(s) (with prices, GST, total)
-    - Enabled **Kitchen / Bar KOT** printer(s) (filtered by `categoryFilterNames`, hiding prices by default)
-  - [ ] Add Print History / Reprint button per order
+  - [x] Added `OrderRecord` / `OrderStatus` types, `orders` Firestore rules (`canManageAvailability`), and composite index (`restaurantId ASC, createdAt DESC`)
+  - [x] Built `src/services/orderService.ts` (`generateOrderNumber`, `calculateOrderTotals`, `createOrder`, `fetchRestaurantOrders`, `updateOrderStatus`, `recordOrderPrintedPrinters`)
+  - [x] Added `dispatchOrderToPrinters()` in `src/lib/thermalPrint.ts` routing Owner Receipt & Kitchen/Bar KOT tickets automatically across all enabled printers (skipping printers whose category filter matches zero items)
+  - [x] Built `/app/orders` (and `/staff/orders`) in `src/pages/dashboard/OrdersPage.tsx`: live dish picker, quantities, kitchen notes, Dine-In/Takeaway/Counter, GST/discount totals, **Place Order & Print Tickets**, Order History status dropdown, and 1-click **Owner / Kitchen KOT / Print All** reprints
+  - [x] Added unit test verifying Bar printer category-skip behavior (`npm test`: **15/15 passed**)
+  - [x] Deployed updated `firestore.rules` + `orders` index (`Job 1798454872207` — `success`, `100%`) and live Hosting deploy to https://menumedia.web.app/
+  - [x] Verified `npm test` (15/15), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build` (`6.33s`, 0 warnings)
 
 ---
 
@@ -176,7 +177,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-28 | Tracker | Done | `1d1f8be` | Synced `DEVELOPMENT_STAGES.md` with commits, `menumedia-6`, `A1`–`A5`, and Quick Reference |
 | 2026-12-28 | Stage 3 | Done | `ded8620` | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
 | 2026-12-28 | Stage 4 | Done | Job `1798454587200` | Built live role-based `/staff` workspace (invite claiming, Availability Manager, Menu Editor inline prices, Analytics Viewer), Settings role/revoke controls, deployed Firestore rules |
-| 2026-12-28 | Hosting | Done | Job `1798454696545` | Configured `firebase.json` site `menumedia`, baked `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed live to **https://menumedia.web.app/** |
+| 2026-12-28 | Hosting | Done | `d61b365` / Job `1798454696545` | Configured `firebase.json` site `menumedia`, baked `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed live to **https://menumedia.web.app/** |
+| 2026-12-28 | Stage 5 | Done | Job `1798454872207` | Built `/app/orders` & `/staff/orders` Counter/Staff Order & KOT Auto-Print routing to Owner Receipt & Kitchen/Bar printers, Order History/Reprint, deployed rules & index |
 
 ---
 

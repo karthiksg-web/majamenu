@@ -253,3 +253,26 @@ export interface PrintableTicket {
   discountAmount?: number;
   notes?: string;
 }
+
+export type OrderStatus = 'new' | 'preparing' | 'ready' | 'completed' | 'cancelled';
+
+export interface OrderRecord {
+  id: string;
+  restaurantId: string;
+  orderNumber: string;
+  orderType: 'Dine-In' | 'Takeaway' | 'Counter';
+  tableLabel?: string;
+  customerName?: string;
+  notes?: string;
+  items: PrintableOrderItem[];
+  subtotal: number;
+  taxPercent: number;
+  discountAmount: number;
+  total: number;
+  status: OrderStatus;
+  printedPrinters: string[];
+  createdByUid: string;
+  createdByName: string;
+  createdAt: number;
+  updatedAt: number;
+}

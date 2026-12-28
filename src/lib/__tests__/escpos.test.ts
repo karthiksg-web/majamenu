@@ -104,4 +104,18 @@ describe('ESC/POS ticket builder', () => {
     expect(decoded).toContain('Rs.');
     expect(decoded).not.toContain('₹');
   });
+
+  it('skips Bar printer when an order contains no matching category items', () => {
+    const barPrinter: ThermalPrinter = {
+      ...basePrinter,
+      role: 'bar',
+      categoryFilterNames: ['Beverages', 'Juices'],
+    };
+    const foodOnlyItems = [
+      { name: 'Masala Dosa', quantity: 2, unitPrice: 120, category: 'South Indian' },
+      { name: 'Paneer Tikka', quantity: 1, unitPrice: 220, category: 'Starters' },
+    ];
+    expect(filterItemsForPrinter(foodOnlyItems, barPrinter)).toHaveLength(0);
+    expect(filterItemsForPrinter(foodOnlyItems, basePrinter)).toHaveLength(2);
+  });
 });

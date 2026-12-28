@@ -1,4 +1,4 @@
-import { buildEscPosBytes, buildTicketLines } from './escpos';
+import { buildEscPosBytes, buildTicketLines, filterItemsForPrinter } from './escpos';
 import type { PrintableTicket, Restaurant, ThermalPrinter } from '@/types';
 
 // Minimal WebUSB / Web Bluetooth typings for strict TS builds without extra @types packages.
@@ -283,4 +283,48 @@ export async function printTicketToPrinter(
     await printViaNetworkBridge(bytes, printer);
     return;
   }
+}
+
+export interface DispatchSummary {
+  printed: string[];
+  skipped: string[];
+  failed: Array<{ name: string; error: string }>;
+}
+
+/**
+ * Automatically routes an order ticket to all enabled matching thermal printers.
+ * Printers whose category filter matches zero items in this order are safely skipped.
+ */
+export async function dispatchOrderToPrinters(
+  printers: ThermalPrinter[],
+  restaurant: Pick<Restaurant, 'name' | 'address' | 'city' | 'phone' | 'currency'>,
+  ticket: PrintableTicket,
+  roleFilter?: Array<ThermalPrinter['role']>
+): Promise<DispatchSummary> {
+  const summary: DispatchSummary = { printed: [], skipped: [], failed: [] };
+
+  const targets = printers.filter((p) => {
+    if (!p.isEnabled) return false;
+    if (roleFilter && !roleFilter.includes(p.role)) return false;
+    return true;
+  });
+
+  for (const printer of targets) {
+    const matchedItems = filterItemsForPrinter(ticket.items, printer);
+    if (matchedItems.length === 0) {
+      summary.skipped.push(printer.name);
+      continue;
+    }
+    try {
+      await printTicketToPrinter(printer, restaurant, ticket);
+      summary.printed.push(printer.name);
+    } catch (err) {
+      summary.failed.push({
+        name: printer.name,
+        error: err instanceof Error ? err.message : 'Unknown print error',
+      });
+    }
+  }
+
+  return summary;
 }
