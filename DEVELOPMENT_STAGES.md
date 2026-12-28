@@ -5,7 +5,7 @@
 
 **Last updated:** 2026-12-28
 **Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620` + Stage 4 — not yet pushed to GitHub)
-**Firebase project:** `menumedia-6` (`menumedia-6.firebaseapp.com` — Firestore rules & indexes live)
+**Firebase project:** `menumedia-6` (`https://menumedia.web.app/` LIVE — Firestore rules, indexes & Hosting deployed!)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
 **Overall status:** Stage 0–4 complete · Ready for Stage 5 (Orders + Auto-Print Routing) next
 
@@ -44,8 +44,9 @@ Keep these short actions for whenever you're free. I cannot do them without your
 - [ ] **A3. Run quick browser smoke test (whenever free)**
   - Run `npm run dev`, open the app, sign in with **Google** or **Email**, create a restaurant + 2 menus, publish & activate 1 menu, generate its QR, edit a dish price, deactivate, and reactivate.
 
-- [ ] **A4. Set production domain before printing QR stickers**
-  - Add `VITE_PUBLIC_APP_URL=https://your-real-domain.com` in your production hosting env before generating customer-facing printed QR codes.
+- [x] **A4. Set production domain before printing QR stickers**
+  - Live at **`https://menumedia.web.app/`** (`firebase.json` configured with `"site": "menumedia"`, `.env` updated with `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed via Job `1798454696545` — `success`, `100%`).
+  - *(Reminder)* Make sure `menumedia.web.app` is listed in **Firebase Console → Authentication → Settings → Authorized domains** for Google Sign-In.
 
 - [ ] **A5. Real-device & hardware verification (before public launch)**
   - Scan a generated QR code from **Android and iPhone** camera apps.
@@ -175,11 +176,13 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-28 | Tracker | Done | `1d1f8be` | Synced `DEVELOPMENT_STAGES.md` with commits, `menumedia-6`, `A1`–`A5`, and Quick Reference |
 | 2026-12-28 | Stage 3 | Done | `ded8620` | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
 | 2026-12-28 | Stage 4 | Done | Job `1798454587200` | Built live role-based `/staff` workspace (invite claiming, Availability Manager, Menu Editor inline prices, Analytics Viewer), Settings role/revoke controls, deployed Firestore rules |
+| 2026-12-28 | Hosting | Done | Job `1798454696545` | Configured `firebase.json` site `menumedia`, baked `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed live to **https://menumedia.web.app/** |
 
 ---
 
 ## Part E — Quick Reference (Commands & Links)
 
+- **Live App:** https://menumedia.web.app/
 - **GitHub Repo:** https://github.com/karthiksg-web/menumedia
 - **Firebase Console:** https://console.firebase.google.com/project/menumedia-6
 - **Start local app:** `npm run dev`
