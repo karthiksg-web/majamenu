@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['images/logo-circle.png', 'images/logo-mark.png', 'images/pwa-192.png', 'images/pwa-512.png'],
       manifest: {
-        name: 'MenuMedia — Digital QR Menu Platform',
-        short_name: 'MenuMedia',
+        name: 'Maja Menu — Digital QR Menu Platform',
+        short_name: 'Maja Menu',
         description: 'Your menu. One scan away. Free QR digital menu platform for restaurants, cafés, bakeries, hotels, and food businesses.',
         theme_color: '#2B2A7B',
         background_color: '#F8FAFC',

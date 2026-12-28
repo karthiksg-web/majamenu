@@ -42,13 +42,13 @@ const highlights = [
   {
     icon: Sparkles,
     title: 'Installable Owner PWA',
-    description: 'Install MenuMedia right from your browser on Android, iPhone, or desktop — built for busy kitchens.',
+    description: 'Install Maja Menu right from your browser on Android, iPhone, or desktop — built for busy kitchens.',
   },
 ];
 
 const faqs = [
   {
-    q: 'Is MenuMedia really free?',
+    q: 'Is Maja Menu really free?',
     a: 'Yes. The core digital menu platform — multiple menus, categories, dishes, permanent QR codes, and public hosting — is free and open-source under the MIT License, with fair-use storage limits.',
   },
   {

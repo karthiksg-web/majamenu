@@ -30,7 +30,7 @@ export function LoginPage() {
       if (result.isNewUser) {
         toast.success(`Account created! Your Reg ID: ${result.profile.registrationNumber}`);
       } else {
-        toast.success('Welcome back to MenuMedia!');
+        toast.success('Welcome back to Maja Menu!');
       }
       navigate(from, { replace: true });
     } catch (err) {
@@ -50,7 +50,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await loginWithIdentifier(identifier, password);
-      toast.success('Welcome back to MenuMedia!');
+      toast.success('Welcome back to Maja Menu!');
       navigate(from, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed. Please verify your details.';
@@ -84,7 +84,7 @@ export function LoginPage() {
           <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <KeyRound className="h-5 w-5" />
           </div>
-          <CardTitle className="text-2xl">Sign in to MenuMedia</CardTitle>
+          <CardTitle className="text-2xl">Sign in to Maja Menu</CardTitle>
           <CardDescription>
             Use your unique <strong>Registration Number</strong> or email address.
           </CardDescription>
@@ -178,7 +178,7 @@ export function LoginPage() {
           </Button>
 
           <p className="mt-6 text-center text-sm text-slate-600">
-            New to MenuMedia?{' '}
+            New to Maja Menu?{' '}
             <Link to="/signup" className="font-semibold text-brand-600 hover:underline">
               Create a free account
             </Link>

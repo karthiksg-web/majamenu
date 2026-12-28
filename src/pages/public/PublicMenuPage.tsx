@@ -188,7 +188,7 @@ export function PublicMenuPage({
             We couldn’t find this menu or it is currently not available for public viewing.
           </p>
           <Link to="/" className="inline-block text-xs font-medium text-brand-600 hover:underline">
-            Powered by MenuMedia
+            Powered by Maja Menu
           </Link>
         </div>
       </div>
@@ -219,7 +219,7 @@ export function PublicMenuPage({
               Next available: {visibility.nextAvailability}
             </div>
           )}
-          <p className="pt-2 text-[11px] text-slate-400">Powered by MenuMedia</p>
+          <p className="pt-2 text-[11px] text-slate-400">Powered by Maja Menu</p>
         </div>
       </div>
     );
@@ -622,7 +622,7 @@ export function PublicMenuPage({
           <p>
             Menu hosted free on{' '}
             <Link to="/" className="font-semibold text-brand-600 hover:underline">
-              MenuMedia
+              Maja Menu
             </Link>
           </p>
         </footer>

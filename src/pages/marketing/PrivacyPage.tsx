@@ -6,7 +6,7 @@ export function PrivacyPage() {
       <div className="space-y-4 text-sm leading-relaxed text-slate-700">
         <p>
           <strong>Customer privacy:</strong> Customers browsing public menus via QR codes do not need
-          accounts or apps. MenuMedia does not collect raw IP addresses or personal customer profiles.
+          accounts or apps. Maja Menu does not collect raw IP addresses or personal customer profiles.
           Menu views are recorded as aggregate counts with date keys only.
         </p>
         <p>

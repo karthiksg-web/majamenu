@@ -23,7 +23,7 @@ export function PricingPage() {
           Free core digital menus for every food business
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-slate-600">
-          MenuMedia is released under the MIT License so developers can collaborate freely and
+          Maja Menu is released under the MIT License so developers can collaborate freely and
           local food businesses can run permanent QR menus without paying monthly fees.
         </p>
       </div>

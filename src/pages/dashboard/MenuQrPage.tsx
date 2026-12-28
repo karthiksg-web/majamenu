@@ -109,7 +109,7 @@ export function MenuQrPage() {
         pdf.text(qrUrl, 105, yOffset + 132, { align: 'center' });
         pdf.setFontSize(8);
         pdf.setTextColor(43, 42, 123);
-        pdf.text('Powered by MenuMedia', 105, yOffset + 141, { align: 'center' });
+        pdf.text('Powered by Maja Menu', 105, yOffset + 141, { align: 'center' });
       };
       // Bottom side (front)
       drawPanel(148.5);
@@ -159,7 +159,7 @@ export function MenuQrPage() {
         pdf.text(qrUrl, x + cellW / 2, y + 109, { align: 'center' });
         pdf.setTextColor(43, 42, 123);
         pdf.setFontSize(7);
-        pdf.text('MenuMedia', x + cellW / 2, y + 121, { align: 'center' });
+        pdf.text('Maja Menu', x + cellW / 2, y + 121, { align: 'center' });
       });
       pdf.save(`${activeRestaurant.slug}-${menu.slug}-stickers-4up-a4.pdf`);
       toast.success('4-Up Sticker Sheet PDF (A4) downloaded!');
@@ -190,7 +190,7 @@ export function MenuQrPage() {
     pdf.text(qrUrl, 74, 158, { align: 'center' });
     pdf.setFontSize(9);
     pdf.setTextColor(43, 42, 123);
-    pdf.text('Powered by MenuMedia — Your menu. One scan away.', 74, 192, { align: 'center' });
+    pdf.text('Powered by Maja Menu — Your menu. One scan away.', 74, 192, { align: 'center' });
 
     pdf.save(`${activeRestaurant.slug}-${menu.slug}-qr-stand-a5.pdf`);
     toast.success('Print-ready PDF (A5) downloaded!');

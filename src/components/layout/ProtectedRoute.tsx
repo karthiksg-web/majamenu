@@ -35,7 +35,7 @@ export function ProtectedRoute({
                 <Button variant="outline">Back to Home</Button>
               </Link>
               <Link to="/how-it-works">
-                <Button>How MenuMedia Works</Button>
+                <Button>How Maja Menu Works</Button>
               </Link>
             </div>
           </CardContent>

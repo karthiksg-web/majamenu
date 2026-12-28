@@ -216,7 +216,7 @@ export function buildTicketLines(
   } else {
     const footer = printer.footerNote || 'Thank you! Visit again.';
     wrapText(footer, width).forEach((l) => lines.push(centerText(l, width)));
-    lines.push(centerText('Powered by MenuMedia', width));
+    lines.push(centerText('Powered by Maja Menu', width));
   }
 
   return forRawEscPos ? lines.map(asciiSafe) : lines;
@@ -287,7 +287,7 @@ export function createSampleTicket(): PrintableTicket {
     customerName: 'Sample Guest',
     createdAt: Date.now(),
     taxPercent: 5,
-    notes: 'Sample test print from MenuMedia',
+    notes: 'Sample test print from Maja Menu',
     items: [
       {
         name: 'Masala Dosa',

@@ -84,7 +84,7 @@ export function SignupPage() {
             </div>
             <h1 className="text-2xl font-bold text-slate-900">Account Created!</h1>
             <p className="text-sm text-slate-600">
-              Here is your unique <strong>MenuMedia Registration Number</strong>. You can use this
+              Here is your unique <strong>Maja Menu Registration Number</strong>. You can use this
               number or your email to sign in anytime.
             </p>
             <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-dashed border-brand-300 bg-brand-50 px-4 py-3">

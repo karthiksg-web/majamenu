@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 
 const steps = [
-  { num: '1', title: 'Register & get your unique Registration ID', body: 'Sign up with your name, email, and password. MenuMedia issues a permanent Registration Number (e.g. MM-2026-AB12CD) that you can also use to sign in anytime.' },
+  { num: '1', title: 'Register & get your unique Registration ID', body: 'Sign up with your name, email, and password. Maja Menu issues a permanent Registration Number (e.g. MM-2026-AB12CD) that you can also use to sign in anytime.' },
   { num: '2', title: 'Create your restaurant profile', body: 'Add your business name, public link slug, business type, contact/WhatsApp number, location, logo, and cover image.' },
   { num: '3', title: 'Build one or more menus', body: 'Create Breakfast, Lunch, Dinner, Drinks, or Seasonal menus. Add categories, drag to reorder, upload dish photos, and set INR prices.' },
   { num: '4', title: 'Publish & activate independently', body: 'Draft menus stay hidden. Publish when approved, then toggle Active on or off independently or apply timezone-aware serving hours.' },
@@ -14,7 +14,7 @@ const steps = [
 export function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-extrabold text-slate-900 sm:text-4xl">How MenuMedia Works</h1>
+      <h1 className="text-3xl font-extrabold text-slate-900 sm:text-4xl">How Maja Menu Works</h1>
       <p className="mt-3 text-slate-600">
         From signup to live table QR codes in six clear steps.
       </p>

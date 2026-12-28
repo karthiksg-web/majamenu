@@ -1,4 +1,4 @@
-# MenuMedia — Your menu. One scan away.
+# Maja Menu — Your menu. One scan away.
 
 A free, open-source, mobile-first **QR Digital Menu Platform** for restaurants, hotels, cafés, bakeries, juice shops, food trucks, and other food businesses.
 

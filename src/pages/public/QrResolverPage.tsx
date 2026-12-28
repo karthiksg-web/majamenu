@@ -58,7 +58,7 @@ export function QrResolverPage() {
             QR code.
           </p>
           <Link to="/" className="inline-block text-xs font-medium text-brand-600 hover:underline">
-            MenuMedia
+            Maja Menu
           </Link>
         </div>
       </div>

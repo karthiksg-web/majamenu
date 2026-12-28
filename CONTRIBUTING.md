@@ -1,4 +1,4 @@
-# Contributing to MenuMedia
+# Contributing to Maja Menu
 
 Thank you for helping build a free, open-source QR digital menu platform for local food businesses!
 

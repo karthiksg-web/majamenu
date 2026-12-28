@@ -182,7 +182,7 @@ export function DashboardLayout() {
               <MenuIcon className="h-5 w-5" />
             </button>
             <span className="font-display text-base font-bold text-brand-600">
-              Menu<span className="text-crimson-600">Media</span>
+              Maja<span className="text-crimson-600">Menu</span>
             </span>
             <InstallAppButton size="sm" variant="ghost" />
           </header>

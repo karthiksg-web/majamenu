@@ -119,7 +119,7 @@ export function FeaturesPage() {
           <Smartphone className="h-8 w-8 text-brand-600" />
           <div>
             <h3 className="font-semibold text-slate-900">Installable on Mobile &amp; Desktop</h3>
-            <p className="text-sm text-slate-600">Add MenuMedia to your home screen as a fast Progressive Web App.</p>
+            <p className="text-sm text-slate-600">Add Maja Menu to your home screen as a fast Progressive Web App.</p>
           </div>
         </div>
         <Link to="/signup">

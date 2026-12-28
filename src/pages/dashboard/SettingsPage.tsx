@@ -57,7 +57,7 @@ export function SettingsPage() {
       );
       const backup = {
         exportedAt: new Date().toISOString(),
-        app: 'MenuMedia',
+        app: 'Maja Menu',
         restaurant: activeRestaurant,
         menus: menuBundles,
         printers,
@@ -67,7 +67,7 @@ export function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `menumedia-backup-${activeRestaurant.slug}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `maja-menu-backup-${activeRestaurant.slug}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success('Backup JSON downloaded!');

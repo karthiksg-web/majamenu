@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('MenuMedia runtime error:', error, info.componentStack);
+    console.error('Maja Menu runtime error:', error, info.componentStack);
   }
 
   render() {

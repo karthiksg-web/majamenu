@@ -142,7 +142,7 @@ export function MarketingLayout() {
             </div>
           </div>
           <div className="mt-8 border-t border-slate-100 pt-6 text-xs text-slate-400">
-            © {new Date().getFullYear()} MenuMedia. Released under the MIT License.
+            © {new Date().getFullYear()} Maja Menu. Released under the MIT License.
           </div>
         </div>
       </footer>
