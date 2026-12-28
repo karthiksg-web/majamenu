@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import {
   CheckCircle2,
   Clock,
-  Copy,
   Minus,
   Plus,
   RefreshCw,
@@ -16,7 +15,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
 import { calculateOrderTotals, submitCustomerQrOrder } from '@/services/orderService';
-import { buildUpiAppLinks, isValidUpiId } from '@/lib/upi';
+import { buildUpiPaymentUri, isValidUpiId } from '@/lib/upi';
 import { formatCurrency } from '@/lib/utils';
 import type { OrderPaymentMethod, OrderRecord, PrintableOrderItem, Restaurant } from '@/types';
 
@@ -110,9 +109,9 @@ export function CustomerCartDrawer({
   };
 
   if (placedOrder) {
-    const upiLinks =
+    const upiUri =
       placedOrder.paymentMethod === 'upi' && hasUpi && restaurant.upiId
-        ? buildUpiAppLinks({
+        ? buildUpiPaymentUri({
             upiId: restaurant.upiId,
             payeeName: restaurant.upiPayeeName || restaurant.name,
             amount: placedOrder.total,
@@ -142,7 +141,7 @@ export function CustomerCartDrawer({
             </p>
           </div>
 
-          {upiLinks ? (() => {
+          {upiUri ? (() => {
             const remainingMs = timerExpiresAt ? Math.max(0, timerExpiresAt - nowTs) : totalWindowMs;
             const remainingSec = Math.ceil(remainingMs / 1000);
             const mins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
@@ -204,68 +203,17 @@ export function CustomerCartDrawer({
                 </div>
 
                 <div className="inline-block rounded-xl border border-slate-200 bg-white p-3">
-                  <QRCodeCanvas value={upiLinks.generic} size={172} level="M" />
+                  <QRCodeCanvas value={upiUri} size={172} level="M" />
                 </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <a
-                    href={upiLinks.phonepe}
-                    className="flex h-10 items-center justify-center rounded-lg border border-purple-200 bg-purple-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-purple-700"
-                  >
-                    PhonePe
-                  </a>
-                  <a
-                    href={upiLinks.gpay}
-                    className="flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 shadow-sm transition-colors hover:bg-slate-50"
-                  >
-                    Google Pay
-                  </a>
-                  <a
-                    href={upiLinks.paytm}
-                    className="flex h-10 items-center justify-center rounded-lg border border-sky-200 bg-sky-500 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-sky-600"
-                  >
-                    Paytm
-                  </a>
-                  <a
-                    href={upiLinks.bhim}
-                    className="flex h-10 items-center justify-center rounded-lg border border-orange-200 bg-orange-600 px-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-orange-700"
-                  >
-                    BHIM
-                  </a>
-                </div>
-
-                <a href={upiLinks.generic} className="block">
-                  <Button variant="outline" className="w-full" size="sm">
+                <a href={upiUri} className="block">
+                  <Button className="w-full" size="lg">
                     <Smartphone className="h-4 w-4" />
-                    Other UPI App · {formatCurrency(placedOrder.total, restaurant.currency)}
+                    Pay {formatCurrency(placedOrder.total, restaurant.currency)} via UPI App
                   </Button>
                 </a>
-
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                      UPI ID
-                    </p>
-                    <p className="truncate font-mono text-xs font-semibold text-slate-800">
-                      {restaurant.upiId}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      if (!restaurant.upiId) return;
-                      void navigator.clipboard.writeText(restaurant.upiId);
-                      toast.success('UPI ID copied!');
-                    }}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy
-                  </Button>
-                </div>
-
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-600">
+                  UPI ID: <span className="font-mono font-medium">{restaurant.upiId}</span>
+                  <br />
                   Complete payment before timer hits 00:00 (0% gateway fee).
                 </p>
               </div>
