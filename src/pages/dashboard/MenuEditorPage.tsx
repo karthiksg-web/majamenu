@@ -56,7 +56,8 @@ import {
   FOOD_TYPE_META,
   formatCurrency,
 } from '@/lib/utils';
-import type { Category, DishLabel, FoodType, MenuItem } from '@/types';
+import { COMMON_ALLERGENS } from '@/lib/i18n';
+import type { Category, DishLabel, DishVariant, FoodType, LocalizedText, MenuItem } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge, Switch } from '@/components/ui/Badge';
@@ -193,6 +194,7 @@ function SortableDishRow({
             <span className={`h-2 w-2 rounded-full ${food.dot}`} />
           </span>
           <p className="font-semibold text-slate-900">{item.name}</p>
+          {item.isSpecial && <Badge variant="warning">Today&apos;s Special</Badge>}
           {!item.isAvailable && <Badge variant="danger">Sold Out</Badge>}
           {item.labels.map((lbl) => (
             <span
@@ -276,6 +278,13 @@ export function MenuEditorPage() {
   const [itemFoodType, setItemFoodType] = useState<FoodType>('veg');
   const [itemLabels, setItemLabels] = useState<DishLabel[]>([]);
   const [itemAvailable, setItemAvailable] = useState(true);
+  const [itemSpecial, setItemSpecial] = useState(false);
+  const [itemAllergens, setItemAllergens] = useState<string[]>([]);
+  const [itemVariants, setItemVariants] = useState<DishVariant[]>([]);
+  const [itemKnName, setItemKnName] = useState('');
+  const [itemKnDesc, setItemKnDesc] = useState('');
+  const [itemHiName, setItemHiName] = useState('');
+  const [itemHiDesc, setItemHiDesc] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
   const [itemPortion, setItemPortion] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -364,6 +373,13 @@ export function MenuEditorPage() {
     setItemFoodType(item?.foodType ?? 'veg');
     setItemLabels(item?.labels ?? []);
     setItemAvailable(item?.isAvailable ?? true);
+    setItemSpecial(item?.isSpecial ?? false);
+    setItemAllergens(item?.allergens ?? []);
+    setItemVariants(item?.variants ?? []);
+    setItemKnName(item?.translations?.kn?.name ?? '');
+    setItemKnDesc(item?.translations?.kn?.description ?? '');
+    setItemHiName(item?.translations?.hi?.name ?? '');
+    setItemHiDesc(item?.translations?.hi?.description ?? '');
     setItemImageUrl(item?.imageUrl ?? '');
     setItemPortion(item?.portionDetails ?? '');
     setItemModalOpen(true);
@@ -428,6 +444,24 @@ export function MenuEditorPage() {
         throw new Error('Price must be a valid non-negative number.');
       }
       if (!itemCategoryId) throw new Error('Please create and select a category first.');
+      const cleanVariants = itemVariants
+        .map((v) => ({ name: v.name.trim(), price: Number(v.price) }))
+        .filter((v) => v.name && Number.isFinite(v.price) && v.price >= 0);
+
+      const translations: Record<string, LocalizedText> = {};
+      if (itemKnName.trim() || itemKnDesc.trim()) {
+        translations.kn = {
+          name: itemKnName.trim() || undefined,
+          description: itemKnDesc.trim() || undefined,
+        };
+      }
+      if (itemHiName.trim() || itemHiDesc.trim()) {
+        translations.hi = {
+          name: itemHiName.trim() || undefined,
+          description: itemHiDesc.trim() || undefined,
+        };
+      }
+
       if (editingItem) {
         await updateMenuItem(editingItem.id, {
           name: itemName.trim(),
@@ -436,6 +470,10 @@ export function MenuEditorPage() {
           categoryId: itemCategoryId,
           foodType: itemFoodType,
           labels: itemLabels,
+          allergens: itemAllergens,
+          isSpecial: itemSpecial,
+          variants: cleanVariants,
+          translations: Object.keys(translations).length > 0 ? translations : {},
           isAvailable: itemAvailable,
           imageUrl: itemImageUrl || undefined,
           portionDetails: itemPortion.trim() || undefined,
@@ -450,6 +488,10 @@ export function MenuEditorPage() {
           price: priceNum,
           foodType: itemFoodType,
           labels: itemLabels,
+          allergens: itemAllergens,
+          isSpecial: itemSpecial,
+          variants: cleanVariants,
+          translations: Object.keys(translations).length > 0 ? translations : undefined,
           isAvailable: itemAvailable,
           imageUrl: itemImageUrl || undefined,
           portionDetails: itemPortion.trim() || undefined,
@@ -957,6 +999,123 @@ export function MenuEditorPage() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Contains Allergens (optional)</Label>
+              <div className="flex flex-wrap gap-2">
+                {COMMON_ALLERGENS.map((allergen) => {
+                  const active = itemAllergens.includes(allergen);
+                  return (
+                    <button
+                      key={allergen}
+                      type="button"
+                      onClick={() =>
+                        setItemAllergens((prev) =>
+                          prev.includes(allergen)
+                            ? prev.filter((x) => x !== allergen)
+                            : [...prev, allergen]
+                        )
+                      }
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-amber-600 bg-amber-600 text-white'
+                          : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {allergen}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <Label>Portion Variants (optional — Half / Full, S / M / L)</Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setItemVariants((prev) => [...prev, { name: '', price: Number(itemPrice) || 0 }])
+                  }
+                >
+                  <Plus className="h-3 w-3" />
+                  Add Variant
+                </Button>
+              </div>
+              {itemVariants.map((variant, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <Input
+                    placeholder="e.g. Half / Full"
+                    value={variant.name}
+                    onChange={(e) =>
+                      setItemVariants((prev) =>
+                        prev.map((v, i) => (i === idx ? { ...v, name: e.target.value } : v))
+                      )
+                    }
+                  />
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="w-28"
+                    placeholder="Price"
+                    value={variant.price}
+                    onChange={(e) =>
+                      setItemVariants((prev) =>
+                        prev.map((v, i) =>
+                          i === idx ? { ...v, price: Number(e.target.value) } : v
+                        )
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="text-red-600"
+                    onClick={() => setItemVariants((prev) => prev.filter((_, i) => i !== idx))}
+                    aria-label="Remove variant"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:col-span-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Optional Translations (auto-shows language switcher on customer menu)
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input
+                  placeholder="Kannada name (ಕನ್ನಡ ಹೆಸರು)"
+                  value={itemKnName}
+                  onChange={(e) => setItemKnName(e.target.value)}
+                />
+                <Input
+                  placeholder="Hindi name (हिन्दी नाम)"
+                  value={itemHiName}
+                  onChange={(e) => setItemHiName(e.target.value)}
+                />
+                <Input
+                  placeholder="Kannada description (optional)"
+                  value={itemKnDesc}
+                  onChange={(e) => setItemKnDesc(e.target.value)}
+                />
+                <Input
+                  placeholder="Hindi description (optional)"
+                  value={itemHiDesc}
+                  onChange={(e) => setItemHiDesc(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 sm:col-span-2">
+              <span className="text-sm font-medium text-amber-900">Pin as Today&apos;s Special</span>
+              <Switch checked={itemSpecial} onCheckedChange={setItemSpecial} />
             </div>
 
             <div className="space-y-2 sm:col-span-2">

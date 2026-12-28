@@ -20,6 +20,7 @@ import {
 import { recordMenuView } from '@/services/analyticsService';
 import { isFirebaseConfigured } from '@/services/firebase';
 import { evaluateMenuVisibility } from '@/lib/visibility';
+import { getAvailableLanguages, getLocalizedField } from '@/lib/i18n';
 import {
   DISH_LABEL_META,
   FOOD_TYPE_META,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/utils';
 import type { FoodType } from '@/types';
 import { Badge } from '@/components/ui/Badge';
+import { Globe, Sparkles } from 'lucide-react';
 
 export function PublicMenuPage({
   forcedRestaurantSlug,
@@ -46,7 +48,9 @@ export function PublicMenuPage({
 
   const [search, setSearch] = useState('');
   const [foodFilter, setFoodFilter] = useState<'all' | FoodType>('all');
+  const [excludeAllergens, setExcludeAllergens] = useState<string[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState<string>('all');
+  const [selectedLang, setSelectedLang] = useState<string>('');
 
   const restaurantQuery = useQuery({
     queryKey: ['publicRestaurant', restaurantSlug],
@@ -93,20 +97,49 @@ export function PublicMenuPage({
     }
   }, [menu, restaurant, visibility?.visible, isOwnerPreview, qrCode]);
 
+  const baseLang = menu?.language || 'en';
+  const currentLang = selectedLang || baseLang;
+
+  const availableLanguages = useMemo(() => {
+    if (!menu) return [];
+    return getAvailableLanguages(menu, categoriesQuery.data ?? [], itemsQuery.data ?? []);
+  }, [menu, categoriesQuery.data, itemsQuery.data]);
+
+  const availableAllergens = useMemo(() => {
+    const set = new Set<string>();
+    (itemsQuery.data ?? []).forEach((i) => (i.allergens ?? []).forEach((a) => set.add(a)));
+    return Array.from(set).sort();
+  }, [itemsQuery.data]);
+
   const filteredItems = useMemo(() => {
     return (itemsQuery.data ?? []).filter((item) => {
       if (activeCategoryId !== 'all' && item.categoryId !== activeCategoryId) return false;
       if (foodFilter !== 'all' && item.foodType !== foodFilter) return false;
+      if (
+        excludeAllergens.length > 0 &&
+        (item.allergens ?? []).some((a) => excludeAllergens.includes(a))
+      ) {
+        return false;
+      }
       if (search.trim()) {
         const q = search.toLowerCase();
+        const locName = getLocalizedField(item, currentLang, 'name', baseLang).toLowerCase();
+        const locDesc = getLocalizedField(item, currentLang, 'description', baseLang).toLowerCase();
         return (
           item.name.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q)
+          item.description.toLowerCase().includes(q) ||
+          locName.includes(q) ||
+          locDesc.includes(q)
         );
       }
       return true;
     });
-  }, [itemsQuery.data, activeCategoryId, foodFilter, search]);
+  }, [itemsQuery.data, activeCategoryId, foodFilter, excludeAllergens, search, currentLang, baseLang]);
+
+  const specialItems = useMemo(
+    () => filteredItems.filter((i) => i.isSpecial && i.isAvailable),
+    [filteredItems]
+  );
 
   if (!isFirebaseConfigured) {
     return (
@@ -290,7 +323,50 @@ export function PublicMenuPage({
                 {ft === 'all' ? 'All' : FOOD_TYPE_META[ft].label}
               </button>
             ))}
+            {availableAllergens.map((allergen) => {
+              const active = excludeAllergens.includes(allergen);
+              return (
+                <button
+                  key={allergen}
+                  type="button"
+                  onClick={() =>
+                    setExcludeAllergens((prev) =>
+                      prev.includes(allergen)
+                        ? prev.filter((a) => a !== allergen)
+                        : [...prev, allergen]
+                    )
+                  }
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-amber-700 bg-amber-700 text-white'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  No {allergen}
+                </button>
+              );
+            })}
           </div>
+
+          {availableLanguages.length > 1 && (
+            <div className="scrollbar-hide flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <Globe className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              {availableLanguages.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => setSelectedLang(lang.code)}
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    currentLang === lang.code
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-600'
+                  }`}
+                >
+                  {lang.nativeLabel}
+                </button>
+              ))}
+            </div>
+          )}
 
           {visibleCats.length > 0 && (
             <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto pb-0.5">
@@ -320,7 +396,7 @@ export function PublicMenuPage({
                     activeCategoryId === cat.id ? { backgroundColor: accentColor } : undefined
                   }
                 >
-                  {cat.name}
+                  {getLocalizedField(cat, currentLang, 'name', baseLang)}
                 </button>
               ))}
             </div>
@@ -330,6 +406,37 @@ export function PublicMenuPage({
 
       {/* Menu Content */}
       <div className="mx-auto max-w-2xl space-y-6 px-4 pt-5">
+        {specialItems.length > 0 && activeCategoryId === 'all' && (
+          <section className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+            <div className="flex items-center gap-2 text-amber-900">
+              <Sparkles className="h-4 w-4 text-amber-600" />
+              <h2 className="font-display text-base font-bold">Today&apos;s Specials</h2>
+            </div>
+            <div className="space-y-2">
+              {specialItems.map((item) => (
+                <div
+                  key={`special-${item.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-white px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {getLocalizedField(item, currentLang, 'name', baseLang)}
+                    </p>
+                    {item.description && (
+                      <p className="truncate text-[11px] text-slate-500">
+                        {getLocalizedField(item, currentLang, 'description', baseLang)}
+                      </p>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-sm font-bold text-amber-800">
+                    {formatCurrency(item.price, restaurant.currency)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {filteredItems.length === 0 ? (
           <div className={`rounded-2xl border ${theme.border} ${theme.card} p-10 text-center`}>
             <UtensilsCrossed className="mx-auto h-8 w-8 text-slate-300" />
@@ -344,8 +451,14 @@ export function PublicMenuPage({
               return (
                 <section key={cat.id} className="space-y-3">
                   <div>
-                    <h2 className="font-display text-lg font-bold">{cat.name}</h2>
-                    {cat.description && <p className={`text-xs ${theme.muted}`}>{cat.description}</p>}
+                    <h2 className="font-display text-lg font-bold">
+                      {getLocalizedField(cat, currentLang, 'name', baseLang)}
+                    </h2>
+                    {cat.description && (
+                      <p className={`text-xs ${theme.muted}`}>
+                        {getLocalizedField(cat, currentLang, 'description', baseLang)}
+                      </p>
+                    )}
                   </div>
                   <div className={isGrid ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
                     {catItems.map((item) => {
@@ -374,22 +487,43 @@ export function PublicMenuPage({
                               </span>
                               {!item.isAvailable && <Badge variant="danger">Unavailable</Badge>}
                             </div>
-                            <h3 className="mt-1 text-base font-semibold leading-snug">{item.name}</h3>
+                            <h3 className="mt-1 text-base font-semibold leading-snug">
+                              {getLocalizedField(item, currentLang, 'name', baseLang)}
+                            </h3>
                             {item.description && (
                               <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${theme.muted}`}>
-                                {item.description}
+                                {getLocalizedField(item, currentLang, 'description', baseLang)}
                               </p>
                             )}
-                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                              <span className="text-base font-bold" style={{ color: accentColor }}>
-                                {formatCurrency(item.price, restaurant.currency)}
-                              </span>
-                              {item.portionDetails && (
-                                <span className={`text-[11px] ${theme.muted}`}>
-                                  · {item.portionDetails}
+                            {item.variants && item.variants.length > 0 ? (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {item.variants.map((variant) => (
+                                  <span
+                                    key={variant.name}
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-semibold ${theme.border}`}
+                                    style={{ color: accentColor }}
+                                  >
+                                    {variant.name}: {formatCurrency(variant.price, restaurant.currency)}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <span className="text-base font-bold" style={{ color: accentColor }}>
+                                  {formatCurrency(item.price, restaurant.currency)}
                                 </span>
-                              )}
-                            </div>
+                                {item.portionDetails && (
+                                  <span className={`text-[11px] ${theme.muted}`}>
+                                    · {item.portionDetails}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {(item.allergens?.length ?? 0) > 0 && (
+                              <p className={`mt-1 text-[10px] ${theme.muted}`}>
+                                Contains: {item.allergens.join(', ')}
+                              </p>
+                            )}
                             {item.labels.length > 0 && (
                               <div className="mt-2 flex flex-wrap gap-1">
                                 {item.labels.map((lbl) => (

@@ -101,6 +101,16 @@ export interface MenuSchedule {
   endTime: string;
 }
 
+export interface LocalizedText {
+  name?: string;
+  description?: string;
+}
+
+export interface DishVariant {
+  name: string;
+  price: number;
+}
+
 export interface Menu {
   id: string;
   restaurantId: string;
@@ -109,6 +119,7 @@ export interface Menu {
   slug: string;
   description: string;
   language: string;
+  translations?: Record<string, LocalizedText>;
   theme: MenuThemeId;
   coverUrl?: string;
   isPublished: boolean;
@@ -125,6 +136,7 @@ export interface Category {
   restaurantId: string;
   name: string;
   description: string;
+  translations?: Record<string, LocalizedText>;
   imageUrl?: string;
   sortOrder: number;
   isVisible: boolean;
@@ -139,7 +151,10 @@ export interface MenuItem {
   categoryId: string;
   name: string;
   description: string;
+  translations?: Record<string, LocalizedText>;
   price: number;
+  variants?: DishVariant[];
+  isSpecial?: boolean;
   imageUrl?: string;
   foodType: FoodType;
   isAvailable: boolean;

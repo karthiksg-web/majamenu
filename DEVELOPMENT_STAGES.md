@@ -4,10 +4,10 @@
 > Whenever you have time, just say **"complete Stage X"** (or **"complete the next stage"**). I will finish that part, verify it, update this file, and report back.
 
 **Last updated:** 2026-12-28
-**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620`, `60dae51`, `d61b365` + Stage 5 — not yet pushed to GitHub)
+**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620`, `60dae51`, `d61b365`, `8fd3af1` + Stage 6 — not yet pushed to GitHub)
 **Firebase project:** `menumedia-6` (`https://menumedia.web.app/` LIVE — Firestore rules, indexes & Hosting deployed!)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
-**Overall status:** Stage 0–5 complete (live at https://menumedia.web.app/) · Ready for Stage 6 next
+**Overall status:** Stage 0–6 complete (live at https://menumedia.web.app/) · Only Stage 7 (hardening & launch sign-off) left!
 
 ---
 
@@ -131,7 +131,7 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 5 — Order Taking & Multi-Printer Auto-Routing (Owner + Kitchen KOT)
-- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Status:** `[x]` Completed & verified (`8fd3af1`, 2026-12-28)
 - **Needs your input?** No (Counter / Staff order entry implemented; public QR menus stay simple & ad-free)
 - **Tasks:**
   - [x] Added `OrderRecord` / `OrderStatus` types, `orders` Firestore rules (`canManageAvailability`), and composite index (`restaurantId ASC, createdAt DESC`)
@@ -144,14 +144,16 @@ Keep these short actions for whenever you're free. I cannot do them without your
 
 ---
 
-### Stage 6 — Multi-Language Menus & Item Variants
-- **Status:** `[ ]` Pending
-- **Needs your input?** Confirm priority languages (spec suggests Kannada, English, Hindi + more)
+### Stage 6 — Multi-Language Menus, Item Variants & Today's Specials
+- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Needs your input?** No (English, Kannada `ಕನ್ನಡ`, Hindi `हिन्दी` built in; Tamil & Telugu types ready)
 - **Tasks:**
-  - [ ] Add `menu_translations` collection & language switcher on `PublicMenuPage.tsx`
-  - [ ] Add structured dish variants (e.g., Half / Full, Small / Medium / Large) & add-ons
-  - [ ] Add allergy / dietary filter chips on the public customer menu
-  - [ ] Add "Today's Specials" pinned section
+  - [x] Added inline `translations?: Record<string, LocalizedText>`, `variants?: DishVariant[]`, and `isSpecial?: boolean` to domain types & `menuService.ts`
+  - [x] Added `src/lib/i18n.ts` (`LANGUAGE_OPTIONS`, `COMMON_ALLERGENS`, `getLocalizedField`, `getAvailableLanguages`) + unit tests (`src/lib/__tests__/i18n.test.ts`)
+  - [x] Added **Allergen chips**, **Portion Variants builder** (Half/Full, S/M/L), **Kannada & Hindi translations**, and **Pin as Today's Special** toggle in `MenuEditorPage.tsx`
+  - [x] Added auto-shown **Language Switcher pill bar**, pinned **Today's Specials** section, **No-{Allergen} exclusion chips**, and variant pricing display on `PublicMenuPage.tsx`
+  - [x] Verified `npm test` (17/17 passed), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build` (`7.07s`, 0 warnings)
+  - [x] Redeployed live Hosting to https://menumedia.web.app/
 
 ---
 
@@ -178,7 +180,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-28 | Stage 3 | Done | `ded8620` | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
 | 2026-12-28 | Stage 4 | Done | Job `1798454587200` | Built live role-based `/staff` workspace (invite claiming, Availability Manager, Menu Editor inline prices, Analytics Viewer), Settings role/revoke controls, deployed Firestore rules |
 | 2026-12-28 | Hosting | Done | `d61b365` / Job `1798454696545` | Configured `firebase.json` site `menumedia`, baked `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed live to **https://menumedia.web.app/** |
-| 2026-12-28 | Stage 5 | Done | Job `1798454872207` | Built `/app/orders` & `/staff/orders` Counter/Staff Order & KOT Auto-Print routing to Owner Receipt & Kitchen/Bar printers, Order History/Reprint, deployed rules & index |
+| 2026-12-28 | Stage 5 | Done | `8fd3af1` / Jobs `1798454872207`, `1798454928930` | Built `/app/orders` & `/staff/orders` Counter/Staff Order & KOT Auto-Print routing to Owner Receipt & Kitchen/Bar printers, Order History/Reprint, deployed rules, index & Hosting |
+| 2026-12-28 | Stage 6 | Done | committed | Added multi-language switching (EN/KN/HI), structured dish variants, allergen exclusion filters, Today's Specials section, and i18n unit tests (17/17 passed) |
 
 ---
 

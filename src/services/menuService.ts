@@ -14,7 +14,17 @@ import {
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
 import { slugify } from '@/lib/utils';
-import type { Category, DishLabel, FoodType, Menu, MenuItem, MenuSchedule, MenuThemeId } from '@/types';
+import type {
+  Category,
+  DishLabel,
+  DishVariant,
+  FoodType,
+  LocalizedText,
+  Menu,
+  MenuItem,
+  MenuSchedule,
+  MenuThemeId,
+} from '@/types';
 
 export interface CreateMenuInput {
   restaurantId: string;
@@ -252,6 +262,9 @@ export interface CreateMenuItemInput {
   imageUrl?: string;
   foodType: FoodType;
   isAvailable?: boolean;
+  isSpecial?: boolean;
+  variants?: DishVariant[];
+  translations?: Record<string, LocalizedText>;
   labels?: DishLabel[];
   allergens?: string[];
   prepTimeMinutes?: number;
@@ -277,6 +290,9 @@ export async function createMenuItem(input: CreateMenuItemInput): Promise<MenuIt
     imageUrl: input.imageUrl,
     foodType: input.foodType,
     isAvailable: input.isAvailable ?? true,
+    isSpecial: input.isSpecial ?? false,
+    variants: input.variants ?? [],
+    translations: input.translations,
     labels: input.labels ?? [],
     allergens: input.allergens ?? [],
     prepTimeMinutes: input.prepTimeMinutes,
