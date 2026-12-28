@@ -878,7 +878,7 @@ export function MenuEditorPage() {
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <Label>Dish Photo (optional, max 5 MB)</Label>
+              <Label>Dish Photo (optional — auto-compressed free or paste URL)</Label>
               <div className="flex items-center gap-3">
                 {itemImageUrl && (
                   <img
@@ -890,7 +890,7 @@ export function MenuEditorPage() {
                 <label className="cursor-pointer">
                   <span className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                     <Upload className="h-3.5 w-3.5" />
-                    {uploadingImage ? 'Uploading...' : 'Upload Photo'}
+                    {uploadingImage ? 'Compressing...' : 'Upload Photo'}
                   </span>
                   <input
                     type="file"
@@ -901,6 +901,11 @@ export function MenuEditorPage() {
                   />
                 </label>
               </div>
+              <Input
+                placeholder="Or paste dish image URL (https://...)"
+                value={itemImageUrl.startsWith('data:') ? '' : itemImageUrl}
+                onChange={(e) => setItemImageUrl(e.target.value)}
+              />
             </div>
 
             <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 sm:col-span-2">

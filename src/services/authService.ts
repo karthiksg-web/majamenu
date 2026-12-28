@@ -1,6 +1,8 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   signOut,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -98,6 +100,63 @@ export async function loginWithIdentifier(identifier: string, password: string):
   const email = await resolveEmailFromIdentifier(identifier);
   const credential = await signInWithEmailAndPassword(auth, email, password);
   return credential.user;
+}
+
+export interface GoogleSignInResult {
+  user: User;
+  profile: UserProfile;
+  isNewUser: boolean;
+}
+
+export async function signInWithGoogle(): Promise<GoogleSignInResult> {
+  const auth = getFirebaseAuth();
+  const db = getFirebaseDb();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  const credential = await signInWithPopup(auth, provider);
+  const user = credential.user;
+
+  const existingSnap = await getDoc(doc(db, 'users', user.uid));
+  if (existingSnap.exists()) {
+    return {
+      user,
+      profile: existingSnap.data() as UserProfile,
+      isNewUser: false,
+    };
+  }
+
+  let registrationNumber = generateRegistrationNumber();
+  const regCheck = await getDoc(doc(db, 'registration_numbers', registrationNumber));
+  if (regCheck.exists()) {
+    registrationNumber = generateRegistrationNumber();
+  }
+
+  const now = Date.now();
+  const normalizedEmail = (user.email ?? '').trim().toLowerCase();
+  const profile: UserProfile = {
+    uid: user.uid,
+    email: normalizedEmail,
+    displayName: (user.displayName ?? normalizedEmail.split('@')[0] ?? 'Owner').trim(),
+    registrationNumber,
+    role: 'owner',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', user.uid), profile);
+  if (normalizedEmail) {
+    batch.set(doc(db, 'registration_numbers', registrationNumber), {
+      registrationNumber,
+      email: normalizedEmail,
+      ownerId: user.uid,
+      createdAt: now,
+    });
+  }
+  await batch.commit();
+
+  return { user, profile, isNewUser: true };
 }
 
 export async function logoutUser(): Promise<void> {

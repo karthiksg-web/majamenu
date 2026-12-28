@@ -354,7 +354,10 @@ export function RestaurantProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>Logo &amp; Cover Image</CardTitle>
-              <CardDescription>Max 5 MB · JPG, PNG, WebP, or AVIF.</CardDescription>
+              <CardDescription>
+                Max 5 MB · Automatically compressed free (no Storage upgrade needed) or paste an
+                image link.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -370,7 +373,7 @@ export function RestaurantProfilePage() {
                   <label className="cursor-pointer">
                     <span className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                       <Upload className="h-3.5 w-3.5" />
-                      {uploading === 'logo' ? 'Uploading...' : 'Upload Logo'}
+                      {uploading === 'logo' ? 'Compressing...' : 'Upload Logo'}
                     </span>
                     <input
                       type="file"
@@ -381,6 +384,11 @@ export function RestaurantProfilePage() {
                     />
                   </label>
                 </div>
+                <Input
+                  placeholder="Or paste logo image URL (https://...)"
+                  value={logoUrl.startsWith('data:') ? '' : logoUrl}
+                  onChange={(e) => setLogoUrl(e.target.value)}
+                />
               </div>
 
               <div className="space-y-2">
@@ -397,7 +405,7 @@ export function RestaurantProfilePage() {
                 <label className="inline-block cursor-pointer">
                   <span className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                     <Upload className="h-3.5 w-3.5" />
-                    {uploading === 'cover' ? 'Uploading...' : 'Upload Cover'}
+                    {uploading === 'cover' ? 'Compressing...' : 'Upload Cover'}
                   </span>
                   <input
                     type="file"
@@ -407,6 +415,11 @@ export function RestaurantProfilePage() {
                     onChange={(e) => void handleUpload(e.target.files?.[0], 'cover')}
                   />
                 </label>
+                <Input
+                  placeholder="Or paste cover image URL (https://...)"
+                  value={coverUrl.startsWith('data:') ? '' : coverUrl}
+                  onChange={(e) => setCoverUrl(e.target.value)}
+                />
               </div>
               {!isEditing && (
                 <p className="text-xs text-amber-700">
