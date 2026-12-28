@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -168,13 +169,14 @@ export async function fetchRestaurantStaff(restaurantId: string): Promise<Restau
 
 export async function inviteStaffMember(
   restaurantId: string,
-  payload: { email: string; displayName: string; role: StaffPermissionRole }
+  payload: { email: string; displayName: string; role: StaffPermissionRole; restaurantName?: string }
 ): Promise<RestaurantMember> {
   const db = getFirebaseDb();
   const ref = doc(collection(db, 'restaurant_members'));
   const member: RestaurantMember = {
     id: ref.id,
     restaurantId,
+    restaurantName: payload.restaurantName,
     email: payload.email.trim().toLowerCase(),
     displayName: payload.displayName.trim(),
     role: payload.role,
@@ -183,6 +185,82 @@ export async function inviteStaffMember(
   };
   await setDoc(ref, member);
   return member;
+}
+
+export async function fetchMyStaffMemberships(
+  userId: string,
+  email: string
+): Promise<{ active: RestaurantMember[]; invites: RestaurantMember[] }> {
+  const db = getFirebaseDb();
+  const normalizedEmail = email.trim().toLowerCase();
+  const [byUserSnap, byEmailSnap] = await Promise.all([
+    getDocs(query(collection(db, 'restaurant_members'), where('userId', '==', userId))),
+    normalizedEmail
+      ? getDocs(query(collection(db, 'restaurant_members'), where('email', '==', normalizedEmail)))
+      : Promise.resolve(null),
+  ]);
+
+  const activeMap = new Map<string, RestaurantMember>();
+  const invitesMap = new Map<string, RestaurantMember>();
+
+  const ingest = (member: RestaurantMember) => {
+    if (member.status === 'active') activeMap.set(member.id, member);
+    else if (member.status === 'invited') invitesMap.set(member.id, member);
+  };
+
+  byUserSnap.docs.forEach((d) => ingest(d.data() as RestaurantMember));
+  byEmailSnap?.docs.forEach((d) => ingest(d.data() as RestaurantMember));
+
+  return {
+    active: Array.from(activeMap.values()),
+    invites: Array.from(invitesMap.values()),
+  };
+}
+
+/**
+ * Claims an owner-issued invite into the deterministic `{restaurantId}_{uid}` membership doc
+ * enforced by Firestore Security Rules (cannot escalate role).
+ */
+export async function acceptStaffInvite(
+  invite: RestaurantMember,
+  user: { uid: string; email: string; displayName: string }
+): Promise<RestaurantMember> {
+  const db = getFirebaseDb();
+  const activeId = `${invite.restaurantId}_${user.uid}`;
+  const activeMember: RestaurantMember = {
+    id: activeId,
+    restaurantId: invite.restaurantId,
+    restaurantName: invite.restaurantName,
+    userId: user.uid,
+    sourceInviteId: invite.id,
+    email: user.email.trim().toLowerCase(),
+    displayName: user.displayName.trim() || invite.displayName,
+    role: invite.role,
+    status: 'active',
+    createdAt: Date.now(),
+  };
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'restaurant_members', activeId), activeMember);
+  batch.update(doc(db, 'restaurant_members', invite.id), {
+    status: 'claimed',
+    userId: user.uid,
+  });
+  await batch.commit();
+  return activeMember;
+}
+
+export async function updateStaffMemberRole(
+  memberId: string,
+  role: StaffPermissionRole
+): Promise<void> {
+  const db = getFirebaseDb();
+  await updateDoc(doc(db, 'restaurant_members', memberId), { role });
+}
+
+export async function revokeStaffMember(memberId: string): Promise<void> {
+  const db = getFirebaseDb();
+  await deleteDoc(doc(db, 'restaurant_members', memberId));
 }
 
 export async function fetchAllRestaurantsForAdmin(): Promise<Restaurant[]> {

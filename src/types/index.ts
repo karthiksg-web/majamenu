@@ -82,11 +82,13 @@ export interface Restaurant {
 export interface RestaurantMember {
   id: string;
   restaurantId: string;
+  restaurantName?: string;
   userId?: string;
+  sourceInviteId?: string;
   email: string;
   displayName: string;
   role: StaffPermissionRole;
-  status: 'invited' | 'active' | 'revoked';
+  status: 'invited' | 'active' | 'claimed' | 'revoked';
   createdAt: number;
 }
 

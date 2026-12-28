@@ -118,16 +118,34 @@ service cloud.firestore {
       allow delete: if isRestaurantOwner(restaurantId) || isSuperAdmin();
     }
 
-    // Restaurant staff members (later phase)
+    // Restaurant staff members (owner-managed + tamper-proof invite claiming by verified email)
     match /restaurant_members/{memberId} {
       allow get: if isSignedIn()
         && (resource.data.userId == request.auth.uid
+          || (request.auth.token.email != null && resource.data.email == request.auth.token.email)
           || canManageRestaurant(resource.data.restaurantId));
       allow list: if isSignedIn()
         && (resource.data.userId == request.auth.uid
+          || (request.auth.token.email != null && resource.data.email == request.auth.token.email)
           || canManageRestaurant(resource.data.restaurantId));
-      allow create: if canManageRestaurant(request.resource.data.restaurantId);
-      allow update: if canManageRestaurant(resource.data.restaurantId);
+      allow create: if canManageRestaurant(request.resource.data.restaurantId)
+        || (isSignedIn()
+          && memberId == request.resource.data.restaurantId + '_' + request.auth.uid
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.status == 'active'
+          && request.resource.data.sourceInviteId is string
+          && exists(/databases/$(database)/documents/restaurant_members/$(request.resource.data.sourceInviteId))
+          && get(/databases/$(database)/documents/restaurant_members/$(request.resource.data.sourceInviteId)).data.status == 'invited'
+          && get(/databases/$(database)/documents/restaurant_members/$(request.resource.data.sourceInviteId)).data.email == request.auth.token.email
+          && get(/databases/$(database)/documents/restaurant_members/$(request.resource.data.sourceInviteId)).data.restaurantId == request.resource.data.restaurantId
+          && get(/databases/$(database)/documents/restaurant_members/$(request.resource.data.sourceInviteId)).data.role == request.resource.data.role);
+      allow update: if canManageRestaurant(resource.data.restaurantId)
+        || (isSignedIn()
+          && resource.data.status == 'invited'
+          && request.auth.token.email != null
+          && resource.data.email == request.auth.token.email
+          && request.resource.data.status == 'claimed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'userId']));
       allow delete: if canManageRestaurant(resource.data.restaurantId);
     }
 

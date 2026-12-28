@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, UserPlus } from 'lucide-react';
+import { Copy, Trash2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateUserDisplayName } from '@/services/authService';
-import { inviteStaffMember, fetchRestaurantStaff } from '@/services/restaurantService';
+import {
+  fetchRestaurantStaff,
+  inviteStaffMember,
+  revokeStaffMember,
+  updateStaffMemberRole,
+} from '@/services/restaurantService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StaffPermissionRole } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -53,8 +58,9 @@ export function SettingsPage() {
         email: staffEmail,
         displayName: staffName,
         role: staffRole,
+        restaurantName: activeRestaurant.name,
       });
-      toast.success('Staff invite record created (email delivery coming in Phase 2).');
+      toast.success('Staff invite created! They can sign in on /staff with that email to accept.');
       setStaffEmail('');
       setStaffName('');
       void queryClient.invalidateQueries({ queryKey: ['staff', activeRestaurant.id] });
@@ -131,10 +137,11 @@ export function SettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <UserPlus className="h-4 w-4 text-brand-600" />
-              Staff Members (Phase 2 Sub-Platform)
+              Staff Members (`/staff` Sub-Platform)
             </CardTitle>
             <CardDescription>
-              Pre-assign roles for staff who will use the <code>/staff</code> sub-platform.
+              Invite staff by email. When they sign in at <code>/staff</code> with Google or Email,
+              they accept their assigned role automatically.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -163,27 +170,62 @@ export function SettingsPage() {
               </Button>
             </form>
 
-            {(staffQuery.data?.length ?? 0) === 0 ? (
+            {(staffQuery.data?.filter((m) => m.status !== 'claimed').length ?? 0) === 0 ? (
               <p className="text-xs text-slate-500">No staff invited yet.</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {staffQuery.data?.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                  >
-                    <div>
-                      <p className="font-medium text-slate-900">{member.displayName}</p>
-                      <p className="text-xs text-slate-500">{member.email}</p>
+                {staffQuery.data
+                  ?.filter((m) => m.status !== 'claimed')
+                  .map((member) => (
+                    <div
+                      key={member.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+                    >
+                      <div>
+                        <p className="font-medium text-slate-900">{member.displayName}</p>
+                        <p className="text-xs text-slate-500">{member.email}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Select
+                          className="h-8 w-auto text-xs"
+                          aria-label={`Role for ${member.displayName}`}
+                          value={member.role}
+                          onChange={(e) => {
+                            const nextRole = e.target.value as StaffPermissionRole;
+                            void updateStaffMemberRole(member.id, nextRole).then(() => {
+                              toast.success(`Updated role to ${nextRole.replace('_', ' ')}.`);
+                              void queryClient.invalidateQueries({
+                                queryKey: ['staff', activeRestaurant.id],
+                              });
+                            });
+                          }}
+                        >
+                          <option value="availability_manager">Availability Manager</option>
+                          <option value="menu_editor">Menu Editor</option>
+                          <option value="analytics_viewer">Analytics Viewer</option>
+                        </Select>
+                        <Badge variant={member.status === 'active' ? 'success' : 'warning'}>
+                          {member.status}
+                        </Badge>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-red-600 hover:bg-red-50"
+                          aria-label={`Remove ${member.displayName}`}
+                          onClick={() => {
+                            void revokeStaffMember(member.id).then(() => {
+                              toast.success('Staff member removed.');
+                              void queryClient.invalidateQueries({
+                                queryKey: ['staff', activeRestaurant.id],
+                              });
+                            });
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="brand">{member.role.replace('_', ' ')}</Badge>
-                      <Badge variant={member.status === 'active' ? 'success' : 'warning'}>
-                        {member.status}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
           </CardContent>

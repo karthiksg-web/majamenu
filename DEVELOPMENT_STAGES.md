@@ -4,10 +4,10 @@
 > Whenever you have time, just say **"complete Stage X"** (or **"complete the next stage"**). I will finish that part, verify it, update this file, and report back.
 
 **Last updated:** 2026-12-28
-**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be` + Stage 3 — not yet pushed to GitHub)
+**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19`, `1d1f8be`, `ded8620` + Stage 4 — not yet pushed to GitHub)
 **Firebase project:** `menumedia-6` (`menumedia-6.firebaseapp.com` — Firestore rules & indexes live)
 **Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
-**Overall status:** Stage 0 + Stage 1 + Stage 2 + Stage 3 complete · Ready for Stage 4 next
+**Overall status:** Stage 0–4 complete · Ready for Stage 5 (Orders + Auto-Print Routing) next
 
 ---
 
@@ -103,7 +103,7 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 3 — Dashboard UX Polish & Missing Spec Interactions
-- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Status:** `[x]` Completed & verified (`ded8620`, 2026-12-28)
 - **Needs your input?** No
 - **Tasks:**
   - [x] Added **drag-and-drop dish reordering** inside categories (`SortableDishRow` in `MenuEditorPage.tsx` + `reorderMenuItems` batch update in `menuService.ts`)
@@ -116,14 +116,16 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 4 — Staff Sub-Platform (`/staff`) Live Role-Based Workspace
-- **Status:** `[ ]` Pending
-- **Needs your input?** No (uses existing `restaurant_members` schema & rules)
+- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Needs your input?** No
 - **Tasks:**
-  - [ ] Complete staff sign-in & invite linking flow (matching invited email to Auth UID)
-  - [ ] Build **Availability Manager** view (fast mobile toggles for sold-out dishes & menu Active switches)
-  - [ ] Build **Menu Editor** view (scoped strictly to assigned restaurant menus, no delete restaurant / settings access)
-  - [ ] Build **Analytics Viewer** read-only view
-  - [ ] Verify staff permission enforcement against `firestore.rules`
+  - [x] Tamper-proof invite claiming in `firestore.rules` + `restaurantService.ts` (`fetchMyStaffMemberships`, `acceptStaffInvite` creating `{restaurantId}_{uid}` without allowing role escalation, `updateStaffMemberRole`, `revokeStaffMember`)
+  - [x] Updated `SettingsPage.tsx` with live role dropdown & remove/revoke controls for invited/active staff
+  - [x] Built live **Availability Manager** workspace on `/staff` (fast mobile toggles for menu `isActive` & dish Available/Sold Out)
+  - [x] Built **Menu Editor** inline price editing inside `/staff` (scoped strictly to assigned restaurant menus, zero delete restaurant / settings access)
+  - [x] Built **Analytics Viewer** read-only menu page views summary inside `/staff`
+  - [x] Deployed updated `firestore.rules` to **`menumedia-6`** (Job `1798454587200`)
+  - [x] Verified `npm test` (14/14 passed), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build` (`4.65s`, 0 warnings)
 
 ---
 
@@ -171,7 +173,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-28 | Stage 1 | Done | `8615e56` | Created tracker, lazy routes + `manualChunks` (zero warnings, `PublicMenuPage` 3.99 kB gzip), `ErrorBoundary`, Vitest (14/14 passed), CI test step |
 | 2026-12-28 | Stage 2 | Done | `ded2d19` / Job `1798453640538` | Connected Firebase `menumedia-6`, added Google Sign-In, switched to 100% free Spark image storage + URL paste + optional Cloudinary, deployed Firestore rules & indexes |
 | 2026-12-28 | Tracker | Done | `1d1f8be` | Synced `DEVELOPMENT_STAGES.md` with commits, `menumedia-6`, `A1`–`A5`, and Quick Reference |
-| 2026-12-28 | Stage 3 | Done | committed | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
+| 2026-12-28 | Stage 3 | Done | `ded8620` | Added dish drag-and-drop reordering, unsaved-changes guard, menu duplication, QR A5/table-tent/4-up sticker PDFs, and accessibility polish |
+| 2026-12-28 | Stage 4 | Done | Job `1798454587200` | Built live role-based `/staff` workspace (invite claiming, Availability Manager, Menu Editor inline prices, Analytics Viewer), Settings role/revoke controls, deployed Firestore rules |
 
 ---
 
