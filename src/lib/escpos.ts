@@ -201,6 +201,12 @@ export function buildTicketLines(
     lines.push(dbl);
     lines.push(twoCol('TOTAL', fmtMoney(taxable + taxAmount), width));
     lines.push(dbl);
+    if (ticket.paymentMethod || ticket.paymentStatus) {
+      const methodLabel = ticket.paymentMethod === 'upi' ? 'UPI' : 'Pay at Counter';
+      const statusLabel = (ticket.paymentStatus ?? 'unpaid').toUpperCase();
+      lines.push(twoCol(`Pay: ${methodLabel}`, statusLabel, width));
+      lines.push(sep);
+    }
   }
 
   if (kitchenMode) {

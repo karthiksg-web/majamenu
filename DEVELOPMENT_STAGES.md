@@ -185,7 +185,9 @@ Keep these short actions for whenever you're free. I cannot do them without your
 | 2026-12-28 | Hosting | Done | `d61b365` / Job `1798454696545` | Configured `firebase.json` site `menumedia`, baked `VITE_PUBLIC_APP_URL=https://menumedia.web.app`, deployed live to **https://menumedia.web.app/** |
 | 2026-12-28 | Stage 5 | Done | `8fd3af1` / Jobs `1798454872207`, `1798454928930` | Built `/app/orders` & `/staff/orders` Counter/Staff Order & KOT Auto-Print routing to Owner Receipt & Kitchen/Bar printers, Order History/Reprint, deployed rules, index & Hosting |
 | 2026-12-28 | Stage 6 | Done | `9ca1037` / Job `1798455093652` | Added multi-language switching (EN/KN/HI), structured dish variants, allergen exclusion filters, Today's Specials section, and i18n unit tests (17/17 passed) |
-| 2026-12-28 | Stage 7 | Done | committed | Added free owner JSON backup export, `functions/resolveRegNumber.example.js`, `docs/LAUNCH_CHECKLIST.md`, Spark-safe hardening docs, and final live deploy to **https://menumedia.web.app/** |
+| 2026-12-28 | Stage 7 | Done | `e434acd` / Job `1798455195332` | Added free owner JSON backup export, `functions/resolveRegNumber.example.js`, `docs/LAUNCH_CHECKLIST.md`, Spark-safe hardening docs, and final live deploy to **https://menumedia.web.app/** |
+| 2026-12-28 | Live Fixes | Done | `caa30b6`, `c3c131e`, `714c537`, `dcf4529` | Enabled Firestore `ignoreUndefinedProperties`, scoped `categories`/`menu_items`/`qr_codes` by `restaurantId`, switched public lookups to direct `slugs` + `menuId`, fixed thermal printer top margin & 58mm table truncation |
+| 2026-12-28 | QR Ordering | Done | Job `1798461942428` | Added per-restaurant Customer QR Ordering toggle, Pay at Counter + Direct UPI (0% fee, deep link + QR), Pending Approval real-time queue with chime & Approve & Print, and Mark Paid/Unpaid controls (20/20 tests) |
 
 ---
 

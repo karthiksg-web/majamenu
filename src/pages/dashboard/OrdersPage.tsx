@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
+  Bell,
+  BellOff,
+  CheckCircle2,
   ChefHat,
   ClipboardList,
   Minus,
@@ -12,6 +15,7 @@ import {
   Search,
   ShoppingBag,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -23,9 +27,10 @@ import { fetchRestaurantPrinters } from '@/services/printerService';
 import {
   calculateOrderTotals,
   createOrder,
-  fetchRestaurantOrders,
   orderToPrintableTicket,
   recordOrderPrintedPrinters,
+  subscribeRestaurantOrders,
+  updateOrderPaymentStatus,
   updateOrderStatus,
 } from '@/services/orderService';
 import { dispatchOrderToPrinters } from '@/lib/thermalPrint';
@@ -37,12 +42,34 @@ import { Badge } from '@/components/ui/Badge';
 import { Input, Label, Select } from '@/components/ui/FormControls';
 
 const STATUS_BADGE: Record<OrderStatus, 'brand' | 'warning' | 'info' | 'success' | 'danger'> = {
+  pending: 'warning',
   new: 'brand',
   preparing: 'warning',
   ready: 'info',
   completed: 'success',
   cancelled: 'danger',
 };
+
+function playNewOrderChime() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch {
+    // Browser autoplay policies may block audio until user interaction.
+  }
+}
 
 export function OrdersPage() {
   const { activeRestaurant, user, profile } = useAuth();
@@ -56,9 +83,14 @@ export function OrdersPage() {
   const [tableLabel, setTableLabel] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [orderNote, setOrderNote] = useState('');
-  const [taxPercent, setTaxPercent] = useState(5);
+  const [taxPercent, setTaxPercent] = useState(activeRestaurant?.defaultTaxPercent ?? 5);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
+  const [liveOrders, setLiveOrders] = useState<OrderRecord[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [chimeEnabled, setChimeEnabled] = useState(true);
+  const knownPendingIdsRef = useRef<Set<string>>(new Set());
+  const firstLoadRef = useRef(true);
 
   const menusQuery = useQuery({
     queryKey: ['menus', activeRestaurant?.id],
@@ -87,11 +119,35 @@ export function OrdersPage() {
     enabled: Boolean(activeRestaurant?.id),
   });
 
-  const ordersQuery = useQuery({
-    queryKey: ['orders', activeRestaurant?.id],
-    queryFn: () => fetchRestaurantOrders(activeRestaurant!.id),
-    enabled: Boolean(activeRestaurant?.id),
-  });
+  useEffect(() => {
+    if (!activeRestaurant?.id) return;
+    setOrdersLoading(true);
+    firstLoadRef.current = true;
+    const unsub = subscribeRestaurantOrders(
+      activeRestaurant.id,
+      (orders) => {
+        const pendingNow = orders.filter((o) => o.status === 'pending');
+        if (!firstLoadRef.current && chimeEnabled) {
+          const hasBrandNew = pendingNow.some((o) => !knownPendingIdsRef.current.has(o.id));
+          if (hasBrandNew) {
+            playNewOrderChime();
+            toast.info('New QR table order waiting for approval!');
+          }
+        }
+        knownPendingIdsRef.current = new Set(pendingNow.map((o) => o.id));
+        firstLoadRef.current = false;
+        setLiveOrders(orders);
+        setOrdersLoading(false);
+      },
+      () => setOrdersLoading(false)
+    );
+    return unsub;
+  }, [activeRestaurant?.id, chimeEnabled]);
+
+  const pendingOrders = useMemo(
+    () => liveOrders.filter((o) => o.status === 'pending'),
+    [liveOrders]
+  );
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -238,6 +294,28 @@ export function OrdersPage() {
     }
   };
 
+  const handleApproveAndPrint = async (order: OrderRecord) => {
+    if (!activeRestaurant) return;
+    setPrintingOrderId(order.id);
+    try {
+      await updateOrderStatus(order.id, 'new');
+      const summary = await dispatchOrderToPrinters(
+        enabledPrinters,
+        activeRestaurant,
+        orderToPrintableTicket({ ...order, status: 'new' })
+      );
+      if (summary.printed.length > 0) {
+        await recordOrderPrintedPrinters(order.id, summary.printed);
+        toast.success(`Approved ${order.orderNumber} & sent to: ${summary.printed.join(', ')}`);
+      } else {
+        toast.success(`Approved ${order.orderNumber}.`);
+      }
+      summary.failed.forEach((f) => toast.error(`${f.name}: ${f.error}`));
+    } finally {
+      setPrintingOrderId(null);
+    }
+  };
+
   if (!activeRestaurant) {
     return (
       <Card>
@@ -262,6 +340,19 @@ export function OrdersPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setChimeEnabled((prev) => !prev)}
+            title="Toggle sound alert for new QR orders"
+          >
+            {chimeEnabled ? (
+              <Bell className="h-3.5 w-3.5 text-emerald-600" />
+            ) : (
+              <BellOff className="h-3.5 w-3.5 text-slate-400" />
+            )}
+            {chimeEnabled ? 'Alert ON' : 'Muted'}
+          </Button>
           <Badge variant={enabledPrinters.length > 0 ? 'success' : 'warning'}>
             <Printer className="h-3 w-3" />
             {enabledPrinters.length} printer(s) ready
@@ -273,6 +364,99 @@ export function OrdersPage() {
           </Link>
         </div>
       </div>
+
+      {/* Live Pending Customer QR Orders Banner */}
+      {pendingOrders.length > 0 && (
+        <Card className="border-2 border-amber-300 bg-amber-50/70">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base text-amber-900">
+              <Bell className="h-4 w-4 text-amber-600" />
+              Pending QR Orders ({pendingOrders.length}) — Approve Before Printing
+            </CardTitle>
+            <CardDescription className="text-amber-800/80">
+              Verify UPI Soundbox/app if marked UPI, then click Approve &amp; Print to send to
+              Kitchen KOT.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pendingOrders.map((order) => (
+              <div
+                key={order.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3.5"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display font-bold text-slate-900">
+                      {order.orderNumber}
+                    </span>
+                    <Badge variant="brand">
+                      {order.tableLabel || order.orderType}
+                    </Badge>
+                    <Badge variant={order.paymentMethod === 'upi' ? 'info' : 'default'}>
+                      {order.paymentMethod === 'upi' ? 'Direct UPI' : 'Pay at Counter'}
+                    </Badge>
+                    <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
+                      {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {order.items
+                      .map((i) => `${i.quantity}× ${i.name}${i.portion ? ` (${i.portion})` : ''}`)
+                      .join(', ')}
+                  </p>
+                  {order.notes && (
+                    <p className="text-[11px] italic text-amber-800">Note: {order.notes}</p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-brand-700">
+                    {formatCurrency(order.total, activeRestaurant.currency)}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void updateOrderPaymentStatus(
+                        order.id,
+                        order.paymentStatus === 'paid' ? 'unpaid' : 'paid'
+                      ).then(() =>
+                        toast.success(
+                          order.paymentStatus === 'paid'
+                            ? 'Marked unpaid.'
+                            : 'Marked PAID.'
+                        )
+                      )
+                    }
+                  >
+                    {order.paymentStatus === 'paid' ? 'Unpaid' : 'Mark Paid'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-red-600 hover:bg-red-50"
+                    onClick={() =>
+                      void updateOrderStatus(order.id, 'cancelled').then(() =>
+                        toast.success(`Rejected ${order.orderNumber}.`)
+                      )
+                    }
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Reject
+                  </Button>
+                  <Button
+                    size="sm"
+                    loading={printingOrderId === order.id}
+                    onClick={() => void handleApproveAndPrint(order)}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Approve &amp; Print
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Mode Switch */}
       <div className="flex gap-2">
@@ -288,7 +472,7 @@ export function OrdersPage() {
           onClick={() => setTab('history')}
         >
           <ClipboardList className="h-4 w-4" />
-          Order History ({ordersQuery.data?.length ?? 0})
+          Order History ({liveOrders.length})
         </Button>
       </div>
 
@@ -544,15 +728,15 @@ export function OrdersPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {ordersQuery.isLoading ? (
+            {ordersLoading ? (
               <p className="py-8 text-center text-sm text-slate-500">Loading orders...</p>
-            ) : (ordersQuery.data?.length ?? 0) === 0 ? (
+            ) : liveOrders.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">
                 No orders yet. Create your first order from the New Order tab.
               </p>
             ) : (
               <div className="space-y-3">
-                {ordersQuery.data?.map((order) => (
+                {liveOrders.map((order) => (
                   <div
                     key={order.id}
                     className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
@@ -563,15 +747,38 @@ export function OrdersPage() {
                           {order.orderNumber}
                         </span>
                         <Badge variant={STATUS_BADGE[order.status]}>{order.status}</Badge>
+                        <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
+                          {order.paymentMethod === 'upi' ? 'UPI · ' : 'Counter · '}
+                          {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                        </Badge>
+                        {order.source === 'customer_qr' && <Badge variant="info">QR Order</Badge>}
                         <span className="text-xs text-slate-500">
                           {order.orderType}
                           {order.tableLabel ? ` · ${order.tableLabel}` : ''}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-brand-700">
                           {formatCurrency(order.total, activeRestaurant.currency)}
                         </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void updateOrderPaymentStatus(
+                              order.id,
+                              order.paymentStatus === 'paid' ? 'unpaid' : 'paid'
+                            ).then(() =>
+                              toast.success(
+                                order.paymentStatus === 'paid'
+                                  ? `${order.orderNumber} marked unpaid.`
+                                  : `${order.orderNumber} marked PAID.`
+                              )
+                            )
+                          }
+                        >
+                          {order.paymentStatus === 'paid' ? 'Set Unpaid' : 'Mark Paid'}
+                        </Button>
                         <Select
                           className="h-8 w-auto text-xs"
                           aria-label={`Status for ${order.orderNumber}`}
@@ -580,12 +787,10 @@ export function OrdersPage() {
                             const status = e.target.value as OrderStatus;
                             void updateOrderStatus(order.id, status).then(() => {
                               toast.success(`${order.orderNumber} marked ${status}.`);
-                              void queryClient.invalidateQueries({
-                                queryKey: ['orders', activeRestaurant.id],
-                              });
                             });
                           }}
                         >
+                          <option value="pending">Pending</option>
                           <option value="new">New</option>
                           <option value="preparing">Preparing</option>
                           <option value="ready">Ready</option>

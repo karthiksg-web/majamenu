@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   setDoc,
@@ -10,7 +11,14 @@ import {
   where,
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
-import type { OrderRecord, OrderStatus, PrintableOrderItem, PrintableTicket } from '@/types';
+import type {
+  OrderPaymentMethod,
+  OrderPaymentStatus,
+  OrderRecord,
+  OrderStatus,
+  PrintableOrderItem,
+  PrintableTicket,
+} from '@/types';
 
 export function generateOrderNumber(): string {
   const bytes = new Uint8Array(2);
@@ -44,6 +52,8 @@ export function orderToPrintableTicket(order: OrderRecord): PrintableTicket {
     taxPercent: order.taxPercent,
     discountAmount: order.discountAmount,
     notes: order.notes,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
   };
 }
 
@@ -86,7 +96,10 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRecord>
     taxPercent: Math.max(0, Number(input.taxPercent) || 0),
     discountAmount: Math.max(0, Number(input.discountAmount) || 0),
     total,
+    source: 'staff',
     status: 'new',
+    paymentMethod: 'counter',
+    paymentStatus: 'unpaid',
     printedPrinters: [],
     createdByUid: input.createdByUid,
     createdByName: input.createdByName,
@@ -96,6 +109,95 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRecord>
 
   await setDoc(ref, record);
   return record;
+}
+
+export interface SubmitCustomerQrOrderInput {
+  restaurantId: string;
+  orderType: 'Dine-In' | 'Takeaway';
+  tableLabel?: string;
+  customerName?: string;
+  notes?: string;
+  items: PrintableOrderItem[];
+  taxPercent: number;
+  paymentMethod: OrderPaymentMethod;
+}
+
+/**
+ * Submits a customer QR table order with status `pending` and paymentStatus `unpaid`
+ * (enforced server-side by Firestore Security Rules — owner/staff must approve before KOT prints).
+ */
+export async function submitCustomerQrOrder(
+  input: SubmitCustomerQrOrderInput
+): Promise<OrderRecord> {
+  if (input.items.length === 0) {
+    throw new Error('Your cart is empty. Please add at least one dish.');
+  }
+  const db = getFirebaseDb();
+  const ref = doc(collection(db, 'orders'));
+  const now = Date.now();
+  const { subtotal, total } = calculateOrderTotals(input.items, input.taxPercent, 0);
+
+  const record: OrderRecord = {
+    id: ref.id,
+    restaurantId: input.restaurantId,
+    orderNumber: generateOrderNumber(),
+    source: 'customer_qr',
+    orderType: input.orderType,
+    tableLabel: input.tableLabel?.trim() || undefined,
+    customerName: input.customerName?.trim() || undefined,
+    notes: input.notes?.trim() || undefined,
+    items: input.items,
+    subtotal,
+    taxPercent: Math.max(0, Number(input.taxPercent) || 0),
+    discountAmount: 0,
+    total,
+    status: 'pending',
+    paymentMethod: input.paymentMethod,
+    paymentStatus: 'unpaid',
+    printedPrinters: [],
+    createdByUid: 'customer_qr',
+    createdByName: input.customerName?.trim() || 'QR Guest',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await setDoc(ref, record);
+  return record;
+}
+
+export function subscribeRestaurantOrders(
+  restaurantId: string,
+  onOrders: (orders: OrderRecord[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const db = getFirebaseDb();
+  const q = query(
+    collection(db, 'orders'),
+    where('restaurantId', '==', restaurantId),
+    orderBy('createdAt', 'desc'),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onOrders(snap.docs.map((d) => d.data() as OrderRecord));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export async function updateOrderPaymentStatus(
+  orderId: string,
+  paymentStatus: OrderPaymentStatus,
+  paymentMethod?: OrderPaymentMethod
+): Promise<void> {
+  const db = getFirebaseDb();
+  const updates: Record<string, unknown> = {
+    paymentStatus,
+    updatedAt: Date.now(),
+  };
+  if (paymentMethod) updates.paymentMethod = paymentMethod;
+  await updateDoc(doc(db, 'orders', orderId), updates);
 }
 
 export async function fetchRestaurantOrders(restaurantId: string): Promise<OrderRecord[]> {

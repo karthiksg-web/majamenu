@@ -28,9 +28,10 @@ import {
   MENU_THEMES,
   formatCurrency,
 } from '@/lib/utils';
-import type { FoodType } from '@/types';
+import type { FoodType, MenuItem, PrintableOrderItem } from '@/types';
 import { Badge } from '@/components/ui/Badge';
-import { Globe, Sparkles } from 'lucide-react';
+import { CustomerCartDrawer } from '@/components/menu/CustomerCartDrawer';
+import { Globe, Plus, ShoppingBag, Sparkles } from 'lucide-react';
 
 export function PublicMenuPage({
   forcedRestaurantSlug,
@@ -54,6 +55,8 @@ export function PublicMenuPage({
   const [excludeAllergens, setExcludeAllergens] = useState<string[]>([]);
   const [activeCategoryId, setActiveCategoryId] = useState<string>('all');
   const [selectedLang, setSelectedLang] = useState<string>('');
+  const [cart, setCart] = useState<PrintableOrderItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
 
   const restaurantQuery = useQuery({
     queryKey: ['publicRestaurant', restaurantSlug],
@@ -226,6 +229,25 @@ export function PublicMenuPage({
   const accentColor = restaurant.appearance?.primaryColor || theme.accent;
   const visibleCats = (categoriesQuery.data ?? []).filter((c) => c.isVisible);
   const isGrid = restaurant.appearance?.cardLayout === 'grid';
+  const qrOrderingEnabled = Boolean(restaurant.qrOrderingEnabled && !isOwnerPreview);
+  const categoryNameById = new Map((categoriesQuery.data ?? []).map((c) => [c.id, c.name]));
+
+  const addDishToCart = (item: MenuItem, portion?: string, unitPrice?: number) => {
+    const price = unitPrice ?? item.price;
+    const category = categoryNameById.get(item.categoryId);
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.name === item.name && c.portion === portion);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+        return next;
+      }
+      return [...prev, { name: item.name, quantity: 1, unitPrice: price, category, portion }];
+    });
+  };
+
+  const cartItemCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
 
   return (
     <div className={`min-h-screen pb-16 ${theme.bg} ${theme.text}`}>
@@ -506,25 +528,58 @@ export function PublicMenuPage({
                             )}
                             {item.variants && item.variants.length > 0 ? (
                               <div className="mt-2 flex flex-wrap gap-1.5">
-                                {item.variants.map((variant) => (
-                                  <span
-                                    key={variant.name}
-                                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-semibold ${theme.border}`}
-                                    style={{ color: accentColor }}
-                                  >
-                                    {variant.name}: {formatCurrency(variant.price, restaurant.currency)}
-                                  </span>
-                                ))}
+                                {item.variants.map((variant) =>
+                                  qrOrderingEnabled && item.isAvailable ? (
+                                    <button
+                                      key={variant.name}
+                                      type="button"
+                                      onClick={() =>
+                                        addDishToCart(item, variant.name, variant.price)
+                                      }
+                                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-brand-50 ${theme.border}`}
+                                      style={{ color: accentColor }}
+                                    >
+                                      <Plus className="h-3 w-3" />
+                                      {variant.name}:{' '}
+                                      {formatCurrency(variant.price, restaurant.currency)}
+                                    </button>
+                                  ) : (
+                                    <span
+                                      key={variant.name}
+                                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-semibold ${theme.border}`}
+                                      style={{ color: accentColor }}
+                                    >
+                                      {variant.name}:{' '}
+                                      {formatCurrency(variant.price, restaurant.currency)}
+                                    </span>
+                                  )
+                                )}
                               </div>
                             ) : (
-                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                <span className="text-base font-bold" style={{ color: accentColor }}>
-                                  {formatCurrency(item.price, restaurant.currency)}
-                                </span>
-                                {item.portionDetails && (
-                                  <span className={`text-[11px] ${theme.muted}`}>
-                                    · {item.portionDetails}
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    className="text-base font-bold"
+                                    style={{ color: accentColor }}
+                                  >
+                                    {formatCurrency(item.price, restaurant.currency)}
                                   </span>
+                                  {item.portionDetails && (
+                                    <span className={`text-[11px] ${theme.muted}`}>
+                                      · {item.portionDetails}
+                                    </span>
+                                  )}
+                                </div>
+                                {qrOrderingEnabled && item.isAvailable && (
+                                  <button
+                                    type="button"
+                                    onClick={() => addDishToCart(item, item.portionDetails)}
+                                    className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold text-white shadow-sm"
+                                    style={{ backgroundColor: accentColor }}
+                                  >
+                                    <Plus className="h-3.5 w-3.5" />
+                                    Add
+                                  </button>
                                 )}
                               </div>
                             )}
@@ -572,6 +627,50 @@ export function PublicMenuPage({
           </p>
         </footer>
       </div>
+
+      {qrOrderingEnabled && cartItemCount > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="flex w-full max-w-md items-center justify-between rounded-2xl px-5 py-3.5 text-sm font-bold text-white shadow-xl transition-transform active:scale-[0.98]"
+            style={{ backgroundColor: accentColor }}
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4" />
+              {cartItemCount} item{cartItemCount === 1 ? '' : 's'} ·{' '}
+              {formatCurrency(cartSubtotal, restaurant.currency)}
+            </span>
+            <span>View Order →</span>
+          </button>
+        </div>
+      )}
+
+      {qrOrderingEnabled && (
+        <CustomerCartDrawer
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          restaurant={restaurant}
+          cart={cart}
+          onUpdateQty={(index, delta) => {
+            setCart((prev) => {
+              const next = [...prev];
+              const newQty = next[index].quantity + delta;
+              if (newQty <= 0) next.splice(index, 1);
+              else next[index] = { ...next[index], quantity: newQty };
+              return next;
+            });
+          }}
+          onUpdateNote={(index, note) => {
+            setCart((prev) => {
+              const next = [...prev];
+              next[index] = { ...next[index], notes: note };
+              return next;
+            });
+          }}
+          onClearCart={() => setCart([])}
+        />
+      )}
     </div>
   );
 }

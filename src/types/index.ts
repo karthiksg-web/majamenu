@@ -75,6 +75,15 @@ export interface Restaurant {
   socialLinks?: RestaurantSocialLinks;
   appearance: RestaurantAppearance;
   isSuspended: boolean;
+  /** Optional customer self-ordering from QR menus (OFF by default) */
+  qrOrderingEnabled?: boolean;
+  /** Allow Pay at Counter / Table cash or counter UPI (ON by default when ordering enabled) */
+  payAtCounterEnabled?: boolean;
+  /** Optional restaurant UPI VPA (e.g. sisyaacafe@okaxis) for 0%-fee direct UPI payments */
+  upiId?: string;
+  upiPayeeName?: string;
+  /** Default GST % shown on QR checkout & new counter orders */
+  defaultTaxPercent?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -267,14 +276,23 @@ export interface PrintableTicket {
   taxPercent?: number;
   discountAmount?: number;
   notes?: string;
+  paymentMethod?: OrderPaymentMethod;
+  paymentStatus?: OrderPaymentStatus;
 }
 
-export type OrderStatus = 'new' | 'preparing' | 'ready' | 'completed' | 'cancelled';
+export type OrderStatus = 'pending' | 'new' | 'preparing' | 'ready' | 'completed' | 'cancelled';
+
+export type OrderSource = 'staff' | 'customer_qr';
+
+export type OrderPaymentMethod = 'counter' | 'upi';
+
+export type OrderPaymentStatus = 'unpaid' | 'paid';
 
 export interface OrderRecord {
   id: string;
   restaurantId: string;
   orderNumber: string;
+  source?: OrderSource;
   orderType: 'Dine-In' | 'Takeaway' | 'Counter';
   tableLabel?: string;
   customerName?: string;
@@ -285,6 +303,8 @@ export interface OrderRecord {
   discountAmount: number;
   total: number;
   status: OrderStatus;
+  paymentMethod?: OrderPaymentMethod;
+  paymentStatus?: OrderPaymentStatus;
   printedPrinters: string[];
   createdByUid: string;
   createdByName: string;

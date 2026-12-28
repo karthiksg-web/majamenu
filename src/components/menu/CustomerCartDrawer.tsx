@@ -1,0 +1,328 @@
+import { useState } from 'react';
+import { QRCodeCanvas } from 'qrcode.react';
+import { toast } from 'sonner';
+import { CheckCircle2, Minus, Plus, Smartphone, Trash2, Wallet } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
+import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
+import { calculateOrderTotals, submitCustomerQrOrder } from '@/services/orderService';
+import { buildUpiPaymentUri, isValidUpiId } from '@/lib/upi';
+import { formatCurrency } from '@/lib/utils';
+import type { OrderPaymentMethod, OrderRecord, PrintableOrderItem, Restaurant } from '@/types';
+
+interface CustomerCartDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  restaurant: Restaurant;
+  cart: PrintableOrderItem[];
+  onUpdateQty: (index: number, delta: number) => void;
+  onUpdateNote: (index: number, note: string) => void;
+  onClearCart: () => void;
+}
+
+export function CustomerCartDrawer({
+  open,
+  onClose,
+  restaurant,
+  cart,
+  onUpdateQty,
+  onUpdateNote,
+  onClearCart,
+}: CustomerCartDrawerProps) {
+  const hasCounter = restaurant.payAtCounterEnabled !== false;
+  const hasUpi = Boolean(restaurant.upiId && isValidUpiId(restaurant.upiId));
+  const defaultMethod: OrderPaymentMethod = hasCounter ? 'counter' : 'upi';
+
+  const [orderType, setOrderType] = useState<'Dine-In' | 'Takeaway'>('Dine-In');
+  const [tableLabel, setTableLabel] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>(defaultMethod);
+  const [submitting, setSubmitting] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
+
+  const taxPercent = restaurant.defaultTaxPercent ?? 0;
+  const totals = calculateOrderTotals(cart, taxPercent, 0);
+
+  const handleClose = () => {
+    setPlacedOrder(null);
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (cart.length === 0) return;
+    if (orderType === 'Dine-In' && !tableLabel.trim()) {
+      toast.error('Please enter your table number (e.g. Table 4).');
+      return;
+    }
+
+    const effectiveMethod: OrderPaymentMethod =
+      paymentMethod === 'upi' && hasUpi ? 'upi' : 'counter';
+
+    setSubmitting(true);
+    try {
+      const order = await submitCustomerQrOrder({
+        restaurantId: restaurant.id,
+        orderType,
+        tableLabel,
+        customerName,
+        notes: orderNote,
+        items: cart,
+        taxPercent,
+        paymentMethod: effectiveMethod,
+      });
+      setPlacedOrder(order);
+      onClearCart();
+      toast.success(`Order ${order.orderNumber} sent to ${restaurant.name}!`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not place order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (placedOrder) {
+    const upiUri =
+      placedOrder.paymentMethod === 'upi' && hasUpi && restaurant.upiId
+        ? buildUpiPaymentUri({
+            upiId: restaurant.upiId,
+            payeeName: restaurant.upiPayeeName || restaurant.name,
+            amount: placedOrder.total,
+            orderNumber: placedOrder.orderNumber,
+            currency: restaurant.currency,
+          })
+        : null;
+
+    return (
+      <Modal
+        open={open}
+        onClose={handleClose}
+        title="Order Sent!"
+        description={`Waiting for ${restaurant.name} staff to confirm & start preparing.`}
+      >
+        <div className="space-y-4 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <CheckCircle2 className="h-7 w-7" />
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-400">Order Reference</p>
+            <p className="font-display text-2xl font-bold text-slate-900">
+              {placedOrder.orderNumber}
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-brand-700">
+              Total: {formatCurrency(placedOrder.total, restaurant.currency)}
+            </p>
+          </div>
+
+          {upiUri ? (
+            <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+              <p className="text-xs font-semibold text-brand-900">
+                Pay directly to {restaurant.upiPayeeName || restaurant.name} (0% fee)
+              </p>
+              <div className="inline-block rounded-xl border border-slate-200 bg-white p-3">
+                <QRCodeCanvas value={upiUri} size={172} level="M" />
+              </div>
+              <a href={upiUri} className="block">
+                <Button className="w-full" size="lg">
+                  <Smartphone className="h-4 w-4" />
+                  Pay {formatCurrency(placedOrder.total, restaurant.currency)} via UPI App
+                </Button>
+              </a>
+              <p className="text-[11px] text-slate-600">
+                UPI ID: <span className="font-mono font-medium">{restaurant.upiId}</span>
+                <br />
+                Please show the payment screen to staff if requested.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+              <strong>Pay at Counter / Table</strong> when your bill arrives (Cash or Counter QR).
+            </div>
+          )}
+
+          <Button variant="outline" className="w-full" onClick={handleClose}>
+            Back to Menu
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Your Order"
+      description={`Orders are reviewed by ${restaurant.name} before kitchen preparation.`}
+    >
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {cart.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500">Your cart is empty.</p>
+        ) : (
+          <>
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3">
+              {cart.map((item, idx) => (
+                <div key={`${item.name}-${item.portion ?? ''}-${idx}`} className="space-y-1.5 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {item.name}
+                        {item.portion && (
+                          <span className="ml-1 text-xs font-normal text-slate-500">
+                            ({item.portion})
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-brand-700">
+                        {formatCurrency(item.unitPrice * item.quantity, restaurant.currency)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQty(idx, -1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 text-slate-700"
+                        aria-label={`Remove one ${item.name}`}
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="w-6 text-center text-sm font-semibold">{item.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateQty(idx, 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 text-slate-700"
+                        aria-label={`Add one ${item.name}`}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <Input
+                    className="h-8 text-xs"
+                    placeholder="Optional note (e.g. less spicy)"
+                    value={item.notes ?? ''}
+                    onChange={(e) => onUpdateNote(idx, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="cust-otype">Order Type</Label>
+                <Select
+                  id="cust-otype"
+                  value={orderType}
+                  onChange={(e) => setOrderType(e.target.value as 'Dine-In' | 'Takeaway')}
+                >
+                  <option value="Dine-In">Dine-In</option>
+                  <option value="Takeaway">Takeaway</option>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cust-table">
+                  {orderType === 'Dine-In' ? 'Table Number *' : 'Token / Note'}
+                </Label>
+                <Input
+                  id="cust-table"
+                  placeholder="Table 4"
+                  value={tableLabel}
+                  onChange={(e) => setTableLabel(e.target.value)}
+                  required={orderType === 'Dine-In'}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="cust-name">Your Name (optional)</Label>
+              <Input
+                id="cust-name"
+                placeholder="For order callout"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="cust-note">Order Note (optional)</Label>
+              <Textarea
+                id="cust-note"
+                className="min-h-[60px]"
+                placeholder="Allergies or serving requests..."
+                value={orderNote}
+                onChange={(e) => setOrderNote(e.target.value)}
+              />
+            </div>
+
+            {/* Payment Method Choice */}
+            <div className="space-y-2">
+              <Label>Payment Method</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {hasCounter && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('counter')}
+                    className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-xs font-medium ${
+                      paymentMethod === 'counter'
+                        ? 'border-brand-600 bg-brand-50 text-brand-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    <Wallet className="h-4 w-4 shrink-0" />
+                    Pay at Counter / Table
+                  </button>
+                )}
+                {hasUpi && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('upi')}
+                    className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-xs font-medium ${
+                      paymentMethod === 'upi'
+                        ? 'border-brand-600 bg-brand-50 text-brand-900'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    <Smartphone className="h-4 w-4 shrink-0" />
+                    Direct UPI (GPay / PhonePe)
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+              <div className="flex justify-between text-slate-600">
+                <span>Subtotal</span>
+                <span>{formatCurrency(totals.subtotal, restaurant.currency)}</span>
+              </div>
+              {taxPercent > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>GST ({taxPercent}%)</span>
+                  <span>{formatCurrency(totals.taxAmount, restaurant.currency)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 text-base font-bold text-slate-900">
+                <span>Total</span>
+                <span>{formatCurrency(totals.total, restaurant.currency)}</span>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onClearCart}
+                aria-label="Clear cart"
+              >
+                <Trash2 className="h-4 w-4 text-red-600" />
+              </Button>
+              <Button type="submit" size="lg" className="flex-1" loading={submitting}>
+                Send Order · {formatCurrency(totals.total, restaurant.currency)}
+              </Button>
+            </div>
+          </>
+        )}
+      </form>
+    </Modal>
+  );
+}
