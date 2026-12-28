@@ -70,15 +70,15 @@ export function OrdersPage() {
   const activeMenu = menus.find((m) => m.id === selectedMenuId) ?? menus[0] ?? null;
 
   const categoriesQuery = useQuery({
-    queryKey: ['categories', activeMenu?.id],
-    queryFn: () => fetchMenuCategories(activeMenu!.id),
-    enabled: Boolean(activeMenu?.id),
+    queryKey: ['categories', activeMenu?.id, activeRestaurant?.id],
+    queryFn: () => fetchMenuCategories(activeMenu!.id, activeRestaurant?.id),
+    enabled: Boolean(activeMenu?.id && activeRestaurant?.id),
   });
 
   const itemsQuery = useQuery({
-    queryKey: ['items', activeMenu?.id],
-    queryFn: () => fetchMenuItems(activeMenu!.id),
-    enabled: Boolean(activeMenu?.id),
+    queryKey: ['items', activeMenu?.id, activeRestaurant?.id],
+    queryFn: () => fetchMenuItems(activeMenu!.id, activeRestaurant?.id),
+    enabled: Boolean(activeMenu?.id && activeRestaurant?.id),
   });
 
   const printersQuery = useQuery({

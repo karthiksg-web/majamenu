@@ -48,9 +48,9 @@ export function SettingsPage() {
       const menuBundles = await Promise.all(
         menus.map(async (menu) => {
           const [categories, items, qrCodes] = await Promise.all([
-            fetchMenuCategories(menu.id),
-            fetchMenuItems(menu.id),
-            fetchMenuQrCodes(menu.id),
+            fetchMenuCategories(menu.id, activeRestaurant.id),
+            fetchMenuItems(menu.id, activeRestaurant.id),
+            fetchMenuQrCodes(menu.id, activeRestaurant.id),
           ]);
           return { menu, categories, items, qrCodes };
         })

@@ -41,9 +41,9 @@ export function MenuQrPage() {
   });
 
   const qrQuery = useQuery({
-    queryKey: ['qrCodes', menuId],
-    queryFn: () => fetchMenuQrCodes(menuId!),
-    enabled: Boolean(menuId),
+    queryKey: ['qrCodes', menuId, activeRestaurant?.id],
+    queryFn: () => fetchMenuQrCodes(menuId!, activeRestaurant?.id),
+    enabled: Boolean(menuId && activeRestaurant?.id),
   });
 
   const createQrMutation = useMutation({

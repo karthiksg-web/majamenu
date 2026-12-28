@@ -75,14 +75,14 @@ export function PublicMenuPage({
   const canLoadItems = Boolean(menu && (visibility?.visible || isOwnerPreview));
 
   const categoriesQuery = useQuery({
-    queryKey: ['publicCats', menu?.id],
-    queryFn: () => fetchMenuCategories(menu!.id),
+    queryKey: ['publicCats', menu?.id, menu?.restaurantId, !isOwnerPreview],
+    queryFn: () => fetchMenuCategories(menu!.id, menu!.restaurantId, !isOwnerPreview),
     enabled: canLoadItems,
   });
 
   const itemsQuery = useQuery({
-    queryKey: ['publicItems', menu?.id],
-    queryFn: () => fetchMenuItems(menu!.id),
+    queryKey: ['publicItems', menu?.id, menu?.restaurantId],
+    queryFn: () => fetchMenuItems(menu!.id, menu!.restaurantId),
     enabled: canLoadItems,
   });
 

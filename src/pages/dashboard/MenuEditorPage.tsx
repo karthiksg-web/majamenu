@@ -306,15 +306,15 @@ export function MenuEditorPage() {
   });
 
   const catsQuery = useQuery({
-    queryKey: ['categories', menuId],
-    queryFn: () => fetchMenuCategories(menuId!),
-    enabled: Boolean(menuId),
+    queryKey: ['categories', menuId, activeRestaurant?.id],
+    queryFn: () => fetchMenuCategories(menuId!, activeRestaurant?.id),
+    enabled: Boolean(menuId && activeRestaurant?.id),
   });
 
   const itemsQuery = useQuery({
-    queryKey: ['items', menuId],
-    queryFn: () => fetchMenuItems(menuId!),
-    enabled: Boolean(menuId),
+    queryKey: ['items', menuId, activeRestaurant?.id],
+    queryFn: () => fetchMenuItems(menuId!, activeRestaurant?.id),
+    enabled: Boolean(menuId && activeRestaurant?.id),
   });
 
   useEffect(() => {
@@ -421,12 +421,20 @@ export function MenuEditorPage() {
       if (!deleteCatTarget) return;
       const count = itemCountByCat[deleteCatTarget.id] ?? 0;
       if (count > 0 && deleteCatStrategy === 'move' && moveTargetId) {
-        await deleteCategoryWithStrategy(deleteCatTarget.id, {
-          mode: 'move_items',
-          targetCategoryId: moveTargetId,
-        });
+        await deleteCategoryWithStrategy(
+          deleteCatTarget.id,
+          {
+            mode: 'move_items',
+            targetCategoryId: moveTargetId,
+          },
+          activeRestaurant?.id
+        );
       } else {
-        await deleteCategoryWithStrategy(deleteCatTarget.id, { mode: 'delete_items' });
+        await deleteCategoryWithStrategy(
+          deleteCatTarget.id,
+          { mode: 'delete_items' },
+          activeRestaurant?.id
+        );
       }
     },
     onSuccess: () => {
@@ -662,7 +670,15 @@ export function MenuEditorPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
-            {orderedCats.length === 0 ? (
+            {catsQuery.error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                Could not load categories:{' '}
+                {catsQuery.error instanceof Error ? catsQuery.error.message : 'Unknown error'}
+              </div>
+            )}
+            {catsQuery.isLoading ? (
+              <p className="py-4 text-center text-xs text-slate-500">Loading categories...</p>
+            ) : orderedCats.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
                 Add your first category (e.g. Starters, Main Course, Drinks).
               </p>
@@ -715,6 +731,12 @@ export function MenuEditorPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
+            {itemsQuery.error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                Could not load dishes:{' '}
+                {itemsQuery.error instanceof Error ? itemsQuery.error.message : 'Unknown error'}
+              </div>
+            )}
             {orderedCats.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">
                 Create a category first to start adding dishes.

@@ -13,9 +13,14 @@ import { getFirebaseDb } from './firebase';
 import { generatePublicCode } from '@/lib/utils';
 import type { QRCodeRecord } from '@/types';
 
-export async function fetchMenuQrCodes(menuId: string): Promise<QRCodeRecord[]> {
+export async function fetchMenuQrCodes(
+  menuId: string,
+  restaurantId?: string
+): Promise<QRCodeRecord[]> {
   const db = getFirebaseDb();
-  const q = query(collection(db, 'qr_codes'), where('menuId', '==', menuId));
+  const constraints = [where('menuId', '==', menuId)];
+  if (restaurantId) constraints.push(where('restaurantId', '==', restaurantId));
+  const q = query(collection(db, 'qr_codes'), ...constraints);
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => d.data() as QRCodeRecord)
@@ -35,7 +40,7 @@ export async function ensurePermanentQrCode(params: {
   menuSlug: string;
   label?: string;
 }): Promise<QRCodeRecord> {
-  const existing = await fetchMenuQrCodes(params.menuId);
+  const existing = await fetchMenuQrCodes(params.menuId, params.restaurantId);
   const primary = existing.find((q) => !q.isRevoked);
   if (primary && !params.label) {
     return primary;

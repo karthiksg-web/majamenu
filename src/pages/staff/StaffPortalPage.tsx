@@ -126,9 +126,9 @@ export function StaffPortalPage() {
   const activeMenu = menus.find((m) => m.id === selectedMenuId) ?? menus[0] ?? null;
 
   const itemsQuery = useQuery({
-    queryKey: ['staffItems', activeMenu?.id],
-    queryFn: () => fetchMenuItems(activeMenu!.id),
-    enabled: Boolean(activeMenu?.id && canToggleAvailability),
+    queryKey: ['staffItems', activeMenu?.id, activeWorkspace?.restaurantId],
+    queryFn: () => fetchMenuItems(activeMenu!.id, activeWorkspace?.restaurantId),
+    enabled: Boolean(activeMenu?.id && activeWorkspace?.restaurantId && canToggleAvailability),
   });
 
   const viewsQuery = useQuery({

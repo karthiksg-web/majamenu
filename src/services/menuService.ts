@@ -123,12 +123,15 @@ export async function updateMenuSchedule(
   await updateMenu(menuId, { scheduleEnabled, schedule });
 }
 
-export async function deleteMenu(menuId: string): Promise<void> {
+export async function deleteMenu(menuId: string, restaurantId?: string): Promise<void> {
   const db = getFirebaseDb();
   const batch = writeBatch(db);
+  const catConstraints = restaurantId
+    ? [where('menuId', '==', menuId), where('restaurantId', '==', restaurantId)]
+    : [where('menuId', '==', menuId)];
   const [cats, items] = await Promise.all([
-    getDocs(query(collection(db, 'categories'), where('menuId', '==', menuId))),
-    getDocs(query(collection(db, 'menu_items'), where('menuId', '==', menuId))),
+    getDocs(query(collection(db, 'categories'), ...catConstraints)),
+    getDocs(query(collection(db, 'menu_items'), ...catConstraints)),
   ]);
   cats.forEach((d) => batch.delete(d.ref));
   items.forEach((d) => batch.delete(d.ref));
@@ -138,15 +141,20 @@ export async function deleteMenu(menuId: string): Promise<void> {
 
 // ---------- Categories ----------
 
-export async function fetchMenuCategories(menuId: string): Promise<Category[]> {
+export async function fetchMenuCategories(
+  menuId: string,
+  restaurantId?: string,
+  publicOnly = false
+): Promise<Category[]> {
   const db = getFirebaseDb();
-  const q = query(
-    collection(db, 'categories'),
-    where('menuId', '==', menuId),
-    orderBy('sortOrder', 'asc')
-  );
+  const constraints = [where('menuId', '==', menuId)];
+  if (restaurantId) constraints.push(where('restaurantId', '==', restaurantId));
+  if (publicOnly) constraints.push(where('isVisible', '==', true));
+  const q = query(collection(db, 'categories'), ...constraints);
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as Category);
+  return snap.docs
+    .map((d) => d.data() as Category)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
 export async function createCategory(input: {
@@ -197,10 +205,13 @@ export async function reorderCategories(orderedIds: string[]): Promise<void> {
 
 export async function deleteCategoryWithStrategy(
   categoryId: string,
-  strategy: { mode: 'delete_items' } | { mode: 'move_items'; targetCategoryId: string }
+  strategy: { mode: 'delete_items' } | { mode: 'move_items'; targetCategoryId: string },
+  restaurantId?: string
 ): Promise<void> {
   const db = getFirebaseDb();
-  const itemsSnap = await getDocs(query(collection(db, 'menu_items'), where('categoryId', '==', categoryId)));
+  const constraints = [where('categoryId', '==', categoryId)];
+  if (restaurantId) constraints.push(where('restaurantId', '==', restaurantId));
+  const itemsSnap = await getDocs(query(collection(db, 'menu_items'), ...constraints));
   const batch = writeBatch(db);
   const now = Date.now();
   itemsSnap.forEach((d) => {
@@ -216,15 +227,18 @@ export async function deleteCategoryWithStrategy(
 
 // ---------- Menu Items ----------
 
-export async function fetchMenuItems(menuId: string): Promise<MenuItem[]> {
+export async function fetchMenuItems(
+  menuId: string,
+  restaurantId?: string
+): Promise<MenuItem[]> {
   const db = getFirebaseDb();
-  const q = query(
-    collection(db, 'menu_items'),
-    where('menuId', '==', menuId),
-    orderBy('sortOrder', 'asc')
-  );
+  const constraints = [where('menuId', '==', menuId)];
+  if (restaurantId) constraints.push(where('restaurantId', '==', restaurantId));
+  const q = query(collection(db, 'menu_items'), ...constraints);
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as MenuItem);
+  return snap.docs
+    .map((d) => d.data() as MenuItem)
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 }
 
 export async function fetchRestaurantItemCounts(restaurantId: string): Promise<{
@@ -350,8 +364,8 @@ export async function duplicateMenu(source: Menu): Promise<Menu> {
   });
 
   const [sourceCats, sourceItems] = await Promise.all([
-    fetchMenuCategories(source.id),
-    fetchMenuItems(source.id),
+    fetchMenuCategories(source.id, source.restaurantId),
+    fetchMenuItems(source.id, source.restaurantId),
   ]);
 
   if (sourceCats.length === 0 && sourceItems.length === 0) {

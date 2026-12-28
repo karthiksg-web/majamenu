@@ -123,7 +123,7 @@ export function MenusListPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteMenu(id),
+    mutationFn: (id: string) => deleteMenu(id, activeRestaurant?.id),
     onSuccess: () => {
       toast.success('Menu deleted.');
       setConfirmAction(null);
