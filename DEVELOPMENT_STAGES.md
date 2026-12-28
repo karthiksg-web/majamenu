@@ -4,8 +4,10 @@
 > Whenever you have time, just say **"complete Stage X"** (or **"complete the next stage"**). I will finish that part, verify it, update this file, and report back.
 
 **Last updated:** 2026-12-28
-**Current git branch:** `main` (local commits: `33c97aa`, `13aa474` — not yet pushed to GitHub)
-**Overall status:** Stage 0 + Stage 1 + Stage 2 complete (live Firebase `menumedia-6` connected!) · Ready for Stage 3 next
+**Current git branch:** `main` (local commits: `33c97aa`, `13aa474`, `8615e56`, `ded2d19` — not yet pushed to GitHub)
+**Firebase project:** `menumedia-6` (`menumedia-6.firebaseapp.com` — Firestore rules & indexes live)
+**Image storage mode:** `inline` (100% free Spark plan — no credit card / no Blaze upgrade needed)
+**Overall status:** Stage 0 + Stage 1 + Stage 2 complete · Ready for Stage 3 next
 
 ---
 
@@ -37,11 +39,15 @@ Keep these short actions for whenever you're free. I cannot do them without your
   - **Firestore rules & indexes deployed** successfully (`Job 1798453640538`).
   - **Free image storage active** (no Blaze upgrade required!): auto-compresses images to lightweight WebP/JPEG data URLs by default, supports direct `https://...` URLs, and supports optional **Cloudinary Free CDN** (`25 GB/mo`, no card) via `.env`.
   - **Auth:** Email/Password + **Google Sign-In** (auto-issues unique Registration Number on first login!).
+  - *(Reminder for launch)* Verify `localhost` and your final production domain appear in **Firebase Console → Authentication → Settings → Authorized domains** for Google Sign-In.
 
-- [ ] **A3. Set production domain before printing QR stickers**
+- [ ] **A3. Run quick browser smoke test (whenever free)**
+  - Run `npm run dev`, open the app, sign in with **Google** or **Email**, create a restaurant + 2 menus, publish & activate 1 menu, generate its QR, edit a dish price, deactivate, and reactivate.
+
+- [ ] **A4. Set production domain before printing QR stickers**
   - Add `VITE_PUBLIC_APP_URL=https://your-real-domain.com` in your production hosting env before generating customer-facing printed QR codes.
 
-- [ ] **A4. Real-device & hardware verification (before public launch)**
+- [ ] **A5. Real-device & hardware verification (before public launch)**
   - Scan a generated QR code from **Android and iPhone** camera apps.
   - Test print from your actual **Owner Receipt thermal printer** and **Kitchen KOT thermal printer** (`58mm` / `80mm`).
   - Review and customize legal text in `/privacy` and `/terms`.
@@ -66,7 +72,7 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ## Part C — Divided Development Stages (Pick Any Stage Next)
 
 ### Stage 1 — Performance Optimization, Error Resilience & Automated Tests
-- **Status:** `[x]` Completed & verified (2026-12-28)
+- **Status:** `[x]` Completed & verified (`8615e56`, 2026-12-28)
 - **Needs your input?** No
 - **Tasks:**
   - [x] Route-level lazy loading (`React.lazy` + `Suspense`) so public QR menus never download dashboard/chart/PDF code (`PublicMenuPage` = 12.41 kB / 3.99 kB gzip, `QrResolverPage` = 2.77 kB / 1.24 kB gzip)
@@ -81,8 +87,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
 ---
 
 ### Stage 2 — Live Firebase Backend Connection & Rules Deployment
-- **Status:** `[x]` Completed & verified (2026-12-28)
-- **Needs your input?** No (done — ready to smoke-test in browser!)
+- **Status:** `[x]` Completed & verified (`ded2d19`, 2026-12-28)
+- **Needs your input?** No (done — browser smoke test listed under Action A3)
 - **Tasks:**
   - [x] Connected Firebase project **`menumedia-6`** (`.env` gitignored + `.firebaserc`)
   - [x] Added **Google Sign-In** (`signInWithGoogle`) alongside Email/Password & Registration ID (auto-provisions `users/{uid}` + unique `MM-YYYY-XXXXXX` Registration Number on first login)
@@ -91,8 +97,8 @@ Keep these short actions for whenever you're free. I cannot do them without your
     - Optional `cloudinary` mode (free 25 GB CDN, no credit card) via `VITE_CLOUDINARY_CLOUD_NAME` & `VITE_CLOUDINARY_UPLOAD_PRESET`
     - Optional direct `https://...` image URL inputs on Restaurant Profile & Dish Editor
   - [x] Deployed `firestore.rules` and `firestore.indexes.json` to **`menumedia-6`** (Job `1798453640538`, 100% success)
-  - [x] Verified `npm test` (14/14 passed), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build`
-  - [ ] *(User check when free)* Run end-to-end browser smoke test: Register / Google Sign-In → Create restaurant → 2 menus → Publish/Activate 1 → QR → Price change → Deactivate → Reactivate
+  - [x] Verified `npm test` (14/14 passed), `npm run lint` (0 errors/warnings), `npm run typecheck` (0 errors), `npm run build` (`4.28s`, 0 warnings)
+  - [ ] *(Tracked under Action A3)* Run end-to-end browser smoke test: Register / Google Sign-In → Create restaurant → 2 menus → Publish/Activate 1 → QR → Price change → Deactivate → Reactivate
 
 ---
 
@@ -151,16 +157,27 @@ Keep these short actions for whenever you're free. I cannot do them without your
   - [ ] Replace client-side `registration_numbers` lookup with a rate-limited Firebase Callable Function
   - [ ] Enable Firebase App Check and configure Firestore backup schedule
   - [ ] Deploy production build with `VITE_PUBLIC_APP_URL` set to the real domain
-  - [ ] Complete real-device checklist (Action A4) and sign off against Section 16 Acceptance Criteria in `docs/PRODUCT_SPEC.md`
+  - [ ] Complete real-device checklist (Action A5) and sign off against Section 16 Acceptance Criteria in `docs/PRODUCT_SPEC.md`
 
 ---
 
 ## Part D — Progress & Report Log
 
-| Date | Stage | Status | Summary |
-| --- | --- | --- | --- |
-| 2026-12-25 | Stage 0a | Done | Initial MenuMedia PWA, Firebase rules, auth (Reg ID + Email), Owner/Staff/Admin/Public routes, docs, GitHub repo created (`33c97aa`) |
-| 2026-12-26 | Stage 0b | Done | Added multi-thermal-printer support (Owner Receipt & Kitchen KOT, ESC/POS, Browser/WebUSB/BLE/LAN Bridge) (`13aa474`) |
-| 2026-12-28 | Tracker | Done | Created `DEVELOPMENT_STAGES.md` master checklist and divided remaining work into Stages 1–7 |
-| 2026-12-28 | Stage 1 | Done | Lazy routes + `manualChunks` (zero warnings, `PublicMenuPage` 3.99 kB gzip), `ErrorBoundary`, Vitest (14/14 passed), CI test step |
-| 2026-12-28 | Stage 2 | Done | Connected Firebase `menumedia-6`, added Google Sign-In, switched to 100% free Spark image storage + URL paste + optional Cloudinary, deployed Firestore rules & indexes |
+| Date | Stage | Status | Commit / Job | Summary |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 | Stage 0a | Done | `33c97aa` | Initial MenuMedia PWA, Firebase rules, auth (Reg ID + Email), Owner/Staff/Admin/Public routes, docs, GitHub repo created |
+| 2026-12-26 | Stage 0b | Done | `13aa474` | Added multi-thermal-printer support (Owner Receipt & Kitchen KOT, ESC/POS, Browser/WebUSB/BLE/LAN Bridge) |
+| 2026-12-28 | Stage 1 | Done | `8615e56` | Created tracker, lazy routes + `manualChunks` (zero warnings, `PublicMenuPage` 3.99 kB gzip), `ErrorBoundary`, Vitest (14/14 passed), CI test step |
+| 2026-12-28 | Stage 2 | Done | `ded2d19` / Job `1798453640538` | Connected Firebase `menumedia-6`, added Google Sign-In, switched to 100% free Spark image storage + URL paste + optional Cloudinary, deployed Firestore rules & indexes |
+
+---
+
+## Part E — Quick Reference (Commands & Links)
+
+- **GitHub Repo:** https://github.com/karthiksg-web/menumedia
+- **Firebase Console:** https://console.firebase.google.com/project/menumedia-6
+- **Start local app:** `npm run dev`
+- **Run tests:** `npm test`
+- **Lint + Typecheck + Build:** `npm run lint; npm run typecheck; npm run build`
+- **Push to GitHub (after switching Windows Credential Manager to `karthiksg-web`):** `git push -u origin main`
+- **Optional Cloudinary free CDN setup (25 GB/mo, no card):** create a free account → create an **unsigned upload preset** → set `VITE_IMAGE_STORAGE_PROVIDER=cloudinary`, `VITE_CLOUDINARY_CLOUD_NAME`, and `VITE_CLOUDINARY_UPLOAD_PRESET` in `.env`
