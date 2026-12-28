@@ -120,6 +120,7 @@ export interface SubmitCustomerQrOrderInput {
   items: PrintableOrderItem[];
   taxPercent: number;
   paymentMethod: OrderPaymentMethod;
+  upiTimeoutMinutes?: number;
 }
 
 /**
@@ -136,6 +137,10 @@ export async function submitCustomerQrOrder(
   const ref = doc(collection(db, 'orders'));
   const now = Date.now();
   const { subtotal, total } = calculateOrderTotals(input.items, input.taxPercent, 0);
+
+  const timeoutMins = Math.max(1, Math.min(60, Math.round(input.upiTimeoutMinutes ?? 5)));
+  const paymentExpiresAt =
+    input.paymentMethod === 'upi' ? now + timeoutMins * 60_000 : undefined;
 
   const record: OrderRecord = {
     id: ref.id,
@@ -154,6 +159,7 @@ export async function submitCustomerQrOrder(
     status: 'pending',
     paymentMethod: input.paymentMethod,
     paymentStatus: 'unpaid',
+    paymentExpiresAt,
     printedPrinters: [],
     createdByUid: 'customer_qr',
     createdByName: input.customerName?.trim() || 'QR Guest',

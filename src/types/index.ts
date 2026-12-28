@@ -82,6 +82,8 @@ export interface Restaurant {
   /** Optional restaurant UPI VPA (e.g. sisyaacafe@okaxis) for 0%-fee direct UPI payments */
   upiId?: string;
   upiPayeeName?: string;
+  /** Countdown window (in minutes) shown on the customer Direct UPI QR payment screen (default 5) */
+  upiTimeoutMinutes?: number;
   /** Default GST % shown on QR checkout & new counter orders */
   defaultTaxPercent?: number;
   createdAt: number;
@@ -305,6 +307,7 @@ export interface OrderRecord {
   status: OrderStatus;
   paymentMethod?: OrderPaymentMethod;
   paymentStatus?: OrderPaymentStatus;
+  paymentExpiresAt?: number;
   printedPrinters: string[];
   createdByUid: string;
   createdByName: string;

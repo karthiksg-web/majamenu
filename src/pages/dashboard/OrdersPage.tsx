@@ -89,8 +89,14 @@ export function OrdersPage() {
   const [liveOrders, setLiveOrders] = useState<OrderRecord[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [chimeEnabled, setChimeEnabled] = useState(true);
+  const [nowTs, setNowTs] = useState(() => Date.now());
   const knownPendingIdsRef = useRef<Set<string>>(new Set());
   const firstLoadRef = useRef(true);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const menusQuery = useQuery({
     queryKey: ['menus', activeRestaurant?.id],
@@ -398,6 +404,19 @@ export function OrdersPage() {
                     <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
                       {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
                     </Badge>
+                    {order.paymentMethod === 'upi' &&
+                      order.paymentStatus !== 'paid' &&
+                      order.paymentExpiresAt && (() => {
+                        const remMs = Math.max(0, order.paymentExpiresAt - nowTs);
+                        const remSec = Math.ceil(remMs / 1000);
+                        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+                        const ss = String(remSec % 60).padStart(2, '0');
+                        return remMs <= 0 ? (
+                          <Badge variant="danger">UPI Expired</Badge>
+                        ) : (
+                          <Badge variant="info">UPI: {mm}:{ss}</Badge>
+                        );
+                      })()}
                   </div>
                   <p className="text-xs text-slate-600">
                     {order.items

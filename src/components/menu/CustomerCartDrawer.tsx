@@ -1,7 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
-import { CheckCircle2, Minus, Plus, Smartphone, Trash2, Wallet } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Minus,
+  Plus,
+  RefreshCw,
+  Smartphone,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
@@ -40,12 +49,24 @@ export function CustomerCartDrawer({
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>(defaultMethod);
   const [submitting, setSubmitting] = useState(false);
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
+  const timeoutMinutes = Math.max(1, Math.min(60, Math.round(restaurant.upiTimeoutMinutes ?? 5)));
+  const totalWindowMs = timeoutMinutes * 60_000;
+  const [timerExpiresAt, setTimerExpiresAt] = useState<number | null>(null);
+  const [nowTs, setNowTs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!open || !placedOrder || placedOrder.paymentMethod !== 'upi' || !timerExpiresAt) return;
+    setNowTs(Date.now());
+    const id = window.setInterval(() => setNowTs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [open, placedOrder, timerExpiresAt]);
 
   const taxPercent = restaurant.defaultTaxPercent ?? 0;
   const totals = calculateOrderTotals(cart, taxPercent, 0);
 
   const handleClose = () => {
     setPlacedOrder(null);
+    setTimerExpiresAt(null);
     onClose();
   };
 
@@ -71,8 +92,13 @@ export function CustomerCartDrawer({
         items: cart,
         taxPercent,
         paymentMethod: effectiveMethod,
+        upiTimeoutMinutes: timeoutMinutes,
       });
       setPlacedOrder(order);
+      setTimerExpiresAt(
+        order.paymentMethod === 'upi' ? order.paymentExpiresAt ?? Date.now() + totalWindowMs : null
+      );
+      setNowTs(Date.now());
       onClearCart();
       toast.success(`Order ${order.orderNumber} sent to ${restaurant.name}!`);
     } catch (err) {
@@ -115,27 +141,84 @@ export function CustomerCartDrawer({
             </p>
           </div>
 
-          {upiUri ? (
-            <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
-              <p className="text-xs font-semibold text-brand-900">
-                Pay directly to {restaurant.upiPayeeName || restaurant.name} (0% fee)
-              </p>
-              <div className="inline-block rounded-xl border border-slate-200 bg-white p-3">
-                <QRCodeCanvas value={upiUri} size={172} level="M" />
-              </div>
-              <a href={upiUri} className="block">
-                <Button className="w-full" size="lg">
-                  <Smartphone className="h-4 w-4" />
-                  Pay {formatCurrency(placedOrder.total, restaurant.currency)} via UPI App
+          {upiUri ? (() => {
+            const remainingMs = timerExpiresAt ? Math.max(0, timerExpiresAt - nowTs) : totalWindowMs;
+            const remainingSec = Math.ceil(remainingMs / 1000);
+            const mins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+            const secs = String(remainingSec % 60).padStart(2, '0');
+            const pct = Math.max(0, Math.min(100, (remainingMs / totalWindowMs) * 100));
+            const isExpired = remainingMs <= 0;
+            const isUrgent = !isExpired && remainingSec <= 60;
+
+            return isExpired ? (
+              <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+                  <Clock className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-bold text-red-900">Payment Window Expired</p>
+                <p className="text-xs text-red-700">
+                  The {timeoutMinutes}-minute timer ended. Your order{' '}
+                  <strong>{placedOrder.orderNumber}</strong> is still saved as pending — restart the
+                  timer to pay via UPI now, or pay directly at the counter.
+                </p>
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    const nextExpiry = Date.now() + totalWindowMs;
+                    setTimerExpiresAt(nextExpiry);
+                    setNowTs(Date.now());
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Restart {timeoutMinutes}-Min Timer
                 </Button>
-              </a>
-              <p className="text-[11px] text-slate-600">
-                UPI ID: <span className="font-mono font-medium">{restaurant.upiId}</span>
-                <br />
-                Please show the payment screen to staff if requested.
-              </p>
-            </div>
-          ) : (
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                  <span className="text-brand-900">
+                    Pay {restaurant.upiPayeeName || restaurant.name}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs ${
+                      isUrgent
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-brand-100 text-brand-800'
+                    }`}
+                    role="timer"
+                    aria-live="polite"
+                  >
+                    <Clock className="h-3 w-3" />
+                    {mins}:{secs}
+                  </span>
+                </div>
+
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className={`h-full transition-all duration-1000 ${
+                      isUrgent ? 'bg-amber-500' : 'bg-brand-600'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+
+                <div className="inline-block rounded-xl border border-slate-200 bg-white p-3">
+                  <QRCodeCanvas value={upiUri} size={172} level="M" />
+                </div>
+                <a href={upiUri} className="block">
+                  <Button className="w-full" size="lg">
+                    <Smartphone className="h-4 w-4" />
+                    Pay {formatCurrency(placedOrder.total, restaurant.currency)} via UPI App
+                  </Button>
+                </a>
+                <p className="text-[11px] text-slate-600">
+                  UPI ID: <span className="font-mono font-medium">{restaurant.upiId}</span>
+                  <br />
+                  Complete payment before timer hits 00:00 (0% gateway fee).
+                </p>
+              </div>
+            );
+          })() : (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
               <strong>Pay at Counter / Table</strong> when your bill arrives (Cash or Counter QR).
             </div>

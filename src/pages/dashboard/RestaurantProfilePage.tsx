@@ -52,6 +52,9 @@ export function RestaurantProfilePage() {
   );
   const [upiId, setUpiId] = useState(activeRestaurant?.upiId ?? '');
   const [upiPayeeName, setUpiPayeeName] = useState(activeRestaurant?.upiPayeeName ?? '');
+  const [upiTimeoutMinutes, setUpiTimeoutMinutes] = useState(
+    activeRestaurant?.upiTimeoutMinutes ?? 5
+  );
   const [defaultTaxPercent, setDefaultTaxPercent] = useState(
     activeRestaurant?.defaultTaxPercent ?? 5
   );
@@ -82,6 +85,7 @@ export function RestaurantProfilePage() {
       payAtCounterEnabled !== (activeRestaurant.payAtCounterEnabled ?? true) ||
       upiId !== (activeRestaurant.upiId ?? '') ||
       upiPayeeName !== (activeRestaurant.upiPayeeName ?? '') ||
+      upiTimeoutMinutes !== (activeRestaurant.upiTimeoutMinutes ?? 5) ||
       defaultTaxPercent !== (activeRestaurant.defaultTaxPercent ?? 5)
     );
   }, [
@@ -104,6 +108,7 @@ export function RestaurantProfilePage() {
     payAtCounterEnabled,
     upiId,
     upiPayeeName,
+    upiTimeoutMinutes,
     defaultTaxPercent,
   ]);
   useUnsavedChanges(isDirty);
@@ -130,6 +135,7 @@ export function RestaurantProfilePage() {
       setPayAtCounterEnabled(activeRestaurant.payAtCounterEnabled ?? true);
       setUpiId(activeRestaurant.upiId ?? '');
       setUpiPayeeName(activeRestaurant.upiPayeeName ?? '');
+      setUpiTimeoutMinutes(activeRestaurant.upiTimeoutMinutes ?? 5);
       setDefaultTaxPercent(activeRestaurant.defaultTaxPercent ?? 5);
     }
   }, [activeRestaurant]);
@@ -215,6 +221,7 @@ export function RestaurantProfilePage() {
           payAtCounterEnabled,
           upiId: upiId.trim(),
           upiPayeeName: upiPayeeName.trim(),
+          upiTimeoutMinutes: Math.max(1, Math.min(60, Math.round(Number(upiTimeoutMinutes) || 5))),
           defaultTaxPercent: Math.max(0, Math.min(30, Number(defaultTaxPercent) || 0)),
         });
         toast.success('Restaurant profile updated!');
@@ -506,6 +513,22 @@ export function RestaurantProfilePage() {
                       value={defaultTaxPercent}
                       onChange={(e) => setDefaultTaxPercent(Number(e.target.value))}
                     />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="r-upi-timer">UPI Payment Timer (minutes)</Label>
+                    <Input
+                      id="r-upi-timer"
+                      type="number"
+                      min="1"
+                      max="60"
+                      step="1"
+                      value={upiTimeoutMinutes}
+                      onChange={(e) => setUpiTimeoutMinutes(Number(e.target.value))}
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Countdown shown on the customer&apos;s UPI QR screen (1–60 min, default 5).
+                    </p>
                   </div>
                 </div>
               )}
