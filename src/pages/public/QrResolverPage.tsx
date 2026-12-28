@@ -69,6 +69,7 @@ export function QrResolverPage() {
     <PublicMenuPage
       forcedRestaurantSlug={qrQuery.data.restaurantSlug}
       forcedMenuSlug={qrQuery.data.menuSlug}
+      forcedMenuId={qrQuery.data.menuId}
       qrCode={qrQuery.data.publicCode}
     />
   );

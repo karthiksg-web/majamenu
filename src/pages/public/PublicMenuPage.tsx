@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { fetchRestaurantBySlug } from '@/services/restaurantService';
 import {
+  fetchMenuById,
   fetchMenuCategories,
   fetchMenuItems,
   fetchPublicMenuBySlugs,
@@ -34,10 +35,12 @@ import { Globe, Sparkles } from 'lucide-react';
 export function PublicMenuPage({
   forcedRestaurantSlug,
   forcedMenuSlug,
+  forcedMenuId,
   qrCode,
 }: {
   forcedRestaurantSlug?: string;
   forcedMenuSlug?: string;
+  forcedMenuId?: string;
   qrCode?: string;
 }) {
   const params = useParams<{ restaurantSlug: string; menuSlug: string }>();
@@ -58,14 +61,20 @@ export function PublicMenuPage({
     enabled: isFirebaseConfigured && Boolean(restaurantSlug),
   });
 
+  const restaurant = restaurantQuery.data;
+
   const menuQuery = useQuery({
-    queryKey: ['publicMenu', restaurantSlug, menuSlug],
-    queryFn: () => fetchPublicMenuBySlugs(restaurantSlug, menuSlug),
-    enabled: isFirebaseConfigured && Boolean(restaurantSlug && menuSlug),
+    queryKey: ['publicMenu', restaurantSlug, menuSlug, restaurant?.id, forcedMenuId, !isOwnerPreview],
+    queryFn: () =>
+      forcedMenuId
+        ? fetchMenuById(forcedMenuId)
+        : fetchPublicMenuBySlugs(restaurantSlug, menuSlug, restaurant?.id, !isOwnerPreview),
+    enabled:
+      isFirebaseConfigured &&
+      Boolean(forcedMenuId || (restaurant?.id && restaurantSlug && menuSlug)),
   });
 
   const menu = menuQuery.data;
-  const restaurant = restaurantQuery.data;
 
   const visibility = useMemo(() => {
     if (!menu) return null;
@@ -155,7 +164,7 @@ export function PublicMenuPage({
     );
   }
 
-  if (restaurantQuery.isLoading || menuQuery.isLoading) {
+  if (restaurantQuery.isLoading || (Boolean(restaurant) && menuQuery.isLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="flex items-center gap-2 text-sm text-slate-500">

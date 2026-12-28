@@ -81,7 +81,24 @@ export async function fetchRestaurantById(restaurantId: string): Promise<Restaur
 export async function fetchRestaurantBySlug(rawSlug: string): Promise<Restaurant | null> {
   const slug = slugify(rawSlug);
   const db = getFirebaseDb();
-  const q = query(collection(db, 'restaurants'), where('slug', '==', slug), limit(1));
+
+  // Fast, security-rule-safe direct lookup via the public `slugs/{slug}` index doc
+  const slugSnap = await getDoc(doc(db, 'slugs', slug));
+  if (slugSnap.exists()) {
+    const { restaurantId } = slugSnap.data() as { restaurantId?: string };
+    if (restaurantId) {
+      const restSnap = await getDoc(doc(db, 'restaurants', restaurantId));
+      return restSnap.exists() ? (restSnap.data() as Restaurant) : null;
+    }
+  }
+
+  // Fallback for any legacy restaurant created without a slug reservation doc
+  const q = query(
+    collection(db, 'restaurants'),
+    where('slug', '==', slug),
+    where('isSuspended', '==', false),
+    limit(1)
+  );
   const snap = await getDocs(q);
   if (snap.empty) return null;
   return snap.docs[0].data() as Restaurant;

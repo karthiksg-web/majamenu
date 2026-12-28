@@ -53,14 +53,22 @@ export async function fetchMenuById(menuId: string): Promise<Menu | null> {
   return snap.exists() ? (snap.data() as Menu) : null;
 }
 
-export async function fetchPublicMenuBySlugs(restaurantSlug: string, menuSlug: string): Promise<Menu | null> {
+export async function fetchPublicMenuBySlugs(
+  restaurantSlug: string,
+  menuSlug: string,
+  restaurantId?: string,
+  publicOnly = true
+): Promise<Menu | null> {
   const db = getFirebaseDb();
-  const q = query(
-    collection(db, 'menus'),
-    where('restaurantSlug', '==', slugify(restaurantSlug)),
-    where('slug', '==', slugify(menuSlug)),
-    limit(1)
-  );
+  const constraints = restaurantId
+    ? [where('restaurantId', '==', restaurantId), where('slug', '==', slugify(menuSlug))]
+    : [where('restaurantSlug', '==', slugify(restaurantSlug)), where('slug', '==', slugify(menuSlug))];
+
+  if (publicOnly) {
+    constraints.push(where('isPublished', '==', true), where('isActive', '==', true));
+  }
+
+  const q = query(collection(db, 'menus'), ...constraints, limit(1));
   const snap = await getDocs(q);
   return snap.empty ? null : (snap.docs[0].data() as Menu);
 }
