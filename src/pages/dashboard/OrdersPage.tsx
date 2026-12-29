@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -85,12 +85,6 @@ export function OrdersPage() {
   const [discountAmount, setDiscountAmount] = useState(0);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [soundModalOpen, setSoundModalOpen] = useState(false);
-  const [nowTs, setNowTs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowTs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const menusQuery = useQuery({
     queryKey: ['menus', activeRestaurant?.id],
@@ -382,8 +376,8 @@ export function OrdersPage() {
               Pending QR Orders ({pendingOrders.length}) — Approve Before Printing
             </CardTitle>
             <CardDescription className="text-amber-800/80">
-              Verify UPI Soundbox/app if marked UPI, then click Approve &amp; Print to send to
-              Kitchen KOT.
+              Review items, then click Approve &amp; Print to send to your thermal printer (Bill /
+              Kitchen KOT). Payment is collected at the counter (Cash or Counter UPI).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -400,25 +394,12 @@ export function OrdersPage() {
                     <Badge variant="brand">
                       {order.tableLabel || order.orderType}
                     </Badge>
-                    <Badge variant={order.paymentMethod === 'upi' ? 'info' : 'default'}>
-                      {order.paymentMethod === 'upi' ? 'Direct UPI' : 'Pay at Counter'}
+                    <Badge variant="default">
+                      Pay at Counter / UPI
                     </Badge>
                     <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
                       {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
                     </Badge>
-                    {order.paymentMethod === 'upi' &&
-                      order.paymentStatus !== 'paid' &&
-                      order.paymentExpiresAt && (() => {
-                        const remMs = Math.max(0, order.paymentExpiresAt - nowTs);
-                        const remSec = Math.ceil(remMs / 1000);
-                        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
-                        const ss = String(remSec % 60).padStart(2, '0');
-                        return remMs <= 0 ? (
-                          <Badge variant="danger">UPI Expired</Badge>
-                        ) : (
-                          <Badge variant="info">UPI: {mm}:{ss}</Badge>
-                        );
-                      })()}
                   </div>
                   <p className="text-xs text-slate-600">
                     {order.items
@@ -769,7 +750,7 @@ export function OrdersPage() {
                         </span>
                         <Badge variant={STATUS_BADGE[order.status]}>{order.status}</Badge>
                         <Badge variant={order.paymentStatus === 'paid' ? 'success' : 'warning'}>
-                          {order.paymentMethod === 'upi' ? 'UPI · ' : 'Counter · '}
+                          Counter / UPI ·{' '}
                           {order.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
                         </Badge>
                         {order.source === 'customer_qr' && <Badge variant="info">QR Order</Badge>}

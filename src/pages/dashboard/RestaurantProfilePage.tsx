@@ -4,7 +4,6 @@ import { Upload, CheckCircle2, Globe } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { Badge, Switch } from '@/components/ui/Badge';
-import { isValidUpiId } from '@/lib/upi';
 import {
   createRestaurant,
   isSlugAvailable,
@@ -47,14 +46,6 @@ export function RestaurantProfilePage() {
   const [qrOrderingEnabled, setQrOrderingEnabled] = useState(
     activeRestaurant?.qrOrderingEnabled ?? false
   );
-  const [payAtCounterEnabled, setPayAtCounterEnabled] = useState(
-    activeRestaurant?.payAtCounterEnabled ?? true
-  );
-  const [upiId, setUpiId] = useState(activeRestaurant?.upiId ?? '');
-  const [upiPayeeName, setUpiPayeeName] = useState(activeRestaurant?.upiPayeeName ?? '');
-  const [upiTimeoutMinutes, setUpiTimeoutMinutes] = useState(
-    activeRestaurant?.upiTimeoutMinutes ?? 5
-  );
   const [defaultTaxPercent, setDefaultTaxPercent] = useState(
     activeRestaurant?.defaultTaxPercent ?? 5
   );
@@ -82,10 +73,6 @@ export function RestaurantProfilePage() {
       logoUrl !== (activeRestaurant.logoUrl ?? '') ||
       coverUrl !== (activeRestaurant.coverUrl ?? '') ||
       qrOrderingEnabled !== (activeRestaurant.qrOrderingEnabled ?? false) ||
-      payAtCounterEnabled !== (activeRestaurant.payAtCounterEnabled ?? true) ||
-      upiId !== (activeRestaurant.upiId ?? '') ||
-      upiPayeeName !== (activeRestaurant.upiPayeeName ?? '') ||
-      upiTimeoutMinutes !== (activeRestaurant.upiTimeoutMinutes ?? 5) ||
       defaultTaxPercent !== (activeRestaurant.defaultTaxPercent ?? 5)
     );
   }, [
@@ -105,10 +92,6 @@ export function RestaurantProfilePage() {
     logoUrl,
     coverUrl,
     qrOrderingEnabled,
-    payAtCounterEnabled,
-    upiId,
-    upiPayeeName,
-    upiTimeoutMinutes,
     defaultTaxPercent,
   ]);
   useUnsavedChanges(isDirty);
@@ -132,10 +115,6 @@ export function RestaurantProfilePage() {
       setLogoUrl(activeRestaurant.logoUrl ?? '');
       setCoverUrl(activeRestaurant.coverUrl ?? '');
       setQrOrderingEnabled(activeRestaurant.qrOrderingEnabled ?? false);
-      setPayAtCounterEnabled(activeRestaurant.payAtCounterEnabled ?? true);
-      setUpiId(activeRestaurant.upiId ?? '');
-      setUpiPayeeName(activeRestaurant.upiPayeeName ?? '');
-      setUpiTimeoutMinutes(activeRestaurant.upiTimeoutMinutes ?? 5);
       setDefaultTaxPercent(activeRestaurant.defaultTaxPercent ?? 5);
     }
   }, [activeRestaurant]);
@@ -194,11 +173,6 @@ export function RestaurantProfilePage() {
       return;
     }
 
-    if (upiId.trim() && !isValidUpiId(upiId)) {
-      toast.error('Please enter a valid UPI ID (e.g. yourcafe@okaxis) or leave it blank.');
-      return;
-    }
-
     setSaving(true);
     try {
       if (activeRestaurant) {
@@ -218,10 +192,7 @@ export function RestaurantProfilePage() {
           logoUrl: logoUrl || undefined,
           coverUrl: coverUrl || undefined,
           qrOrderingEnabled,
-          payAtCounterEnabled,
-          upiId: upiId.trim(),
-          upiPayeeName: upiPayeeName.trim(),
-          upiTimeoutMinutes: Math.max(1, Math.min(60, Math.round(Number(upiTimeoutMinutes) || 5))),
+          payAtCounterEnabled: true,
           defaultTaxPercent: Math.max(0, Math.min(30, Number(defaultTaxPercent) || 0)),
         });
         toast.success('Restaurant profile updated!');
@@ -436,11 +407,11 @@ export function RestaurantProfilePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Customer QR Ordering &amp; Free Payments</CardTitle>
+              <CardTitle>Customer QR Ordering</CardTitle>
               <CardDescription>
-                Let diners place table orders directly from your QR menu (0% gateway fees, works
-                on free Spark plan). Orders arrive as <strong>Pending Approval</strong> before
-                Kitchen KOT prints.
+                Let diners place table orders directly from your QR menu and pay at the counter
+                (<strong>Cash or Counter UPI</strong>). Orders arrive as{' '}
+                <strong>Pending Approval</strong> before Bill / Kitchen KOT prints.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -462,44 +433,14 @@ export function RestaurantProfilePage() {
 
               {qrOrderingEnabled && (
                 <div className="grid gap-4 rounded-xl border border-brand-100 bg-brand-50/40 p-4 sm:grid-cols-2">
-                  <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 sm:col-span-2">
-                    <div>
-                      <p className="text-xs font-semibold text-slate-800">
-                        Pay at Counter / Table (Cash or Counter QR)
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Customer orders now and pays when the bill arrives.
-                      </p>
-                    </div>
-                    <Switch
-                      label="Allow pay at counter"
-                      checked={payAtCounterEnabled}
-                      onCheckedChange={setPayAtCounterEnabled}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-upi">Direct UPI ID (0% fee, optional)</Label>
-                    <Input
-                      id="r-upi"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="e.g. sisyaacafe@okaxis"
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      Money goes straight to your bank via GPay / PhonePe / Paytm. Verify on your
-                      Soundbox/app before clicking Mark Paid.
+                  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 sm:col-span-2">
+                    <p className="text-xs font-semibold text-slate-800">
+                      Payment Mode: Pay at Counter / Counter UPI
                     </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-upi-name">UPI Payee Name (optional)</Label>
-                    <Input
-                      id="r-upi-name"
-                      value={upiPayeeName}
-                      onChange={(e) => setUpiPayeeName(e.target.value)}
-                      placeholder={name || 'Restaurant Name'}
-                    />
+                    <p className="text-[11px] text-slate-500">
+                      Customers place orders now and pay by Cash or UPI directly at your counter /
+                      table when the bill arrives. No online payment setup needed.
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">
@@ -513,22 +454,6 @@ export function RestaurantProfilePage() {
                       value={defaultTaxPercent}
                       onChange={(e) => setDefaultTaxPercent(Number(e.target.value))}
                     />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-upi-timer">UPI Payment Timer (minutes)</Label>
-                    <Input
-                      id="r-upi-timer"
-                      type="number"
-                      min="1"
-                      max="60"
-                      step="1"
-                      value={upiTimeoutMinutes}
-                      onChange={(e) => setUpiTimeoutMinutes(Number(e.target.value))}
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      Countdown shown on the customer&apos;s UPI QR screen (1–60 min, default 5).
-                    </p>
                   </div>
                 </div>
               )}

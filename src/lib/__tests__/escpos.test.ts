@@ -5,6 +5,7 @@ import {
   createSampleTicket,
   filterItemsForPrinter,
   getLineWidth,
+  resolvePrinterTicketModes,
 } from '@/lib/escpos';
 import type { Restaurant, ThermalPrinter } from '@/types';
 
@@ -93,7 +94,7 @@ describe('ESC/POS ticket builder', () => {
     expect(bytes[0]).toBe(0x1b);
     expect(bytes[1]).toBe(0x40);
 
-    // Feeds leading blank lines before bold header so thermal head never clips line 1
+    // Select Font A (0x1B 0x4D 0x00) followed by leading blank lines before bold header
     expect(bytes[5]).toBe(0x0a);
     expect(bytes[6]).toBe(0x0a);
 
@@ -133,5 +134,62 @@ describe('ESC/POS ticket builder', () => {
     ];
     expect(filterItemsForPrinter(foodOnlyItems, barPrinter)).toHaveLength(0);
     expect(filterItemsForPrinter(foodOnlyItems, basePrinter)).toHaveLength(2);
+  });
+
+  it('supports a single combo printer (both) printing Main Bill + Kitchen KOT in one job', () => {
+    const comboPrinter: ThermalPrinter = {
+      ...basePrinter,
+      id: 'p-combo',
+      name: 'Main Counter (Bill + KOT)',
+      role: 'both',
+      paperWidth: 80,
+      openCashDrawer: true,
+      autoCut: true,
+      showPricesOnKitchen: false,
+    };
+
+    expect(resolvePrinterTicketModes('both')).toEqual(['owner', 'kitchen']);
+    expect(resolvePrinterTicketModes('both', ['owner'])).toEqual(['owner']);
+    expect(resolvePrinterTicketModes('both', ['kitchen', 'bar'])).toEqual(['kitchen']);
+    expect(resolvePrinterTicketModes('owner', ['kitchen', 'bar'])).toEqual([]);
+
+    const bytes = buildEscPosBytes(comboPrinter, restaurant, createSampleTicket());
+    const decoded = new TextDecoder().decode(bytes);
+
+    expect(decoded).toContain('OWNER / CUSTOMER RECEIPT');
+    expect(decoded).toContain('KITCHEN ORDER TICKET');
+    // Receipt comes before KOT on the same roll
+    expect(decoded.indexOf('OWNER / CUSTOMER RECEIPT')).toBeLessThan(
+      decoded.indexOf('KITCHEN ORDER TICKET')
+    );
+
+    // Counts partial cut GS V 66 0 (twice: after bill and after KOT)
+    let cutCount = 0;
+    for (let i = 0; i <= bytes.length - 4; i++) {
+      if (
+        bytes[i] === 0x1d &&
+        bytes[i + 1] === 0x56 &&
+        bytes[i + 2] === 0x42 &&
+        bytes[i + 3] === 0x00
+      ) {
+        cutCount++;
+      }
+    }
+    expect(cutCount).toBe(2);
+
+    // Counts cash drawer pulse ESC p 0 (once per order, NOT twice!)
+    let drawerCount = 0;
+    for (let i = 0; i <= bytes.length - 5; i++) {
+      if (
+        bytes[i] === 0x1b &&
+        bytes[i + 1] === 0x70 &&
+        bytes[i + 2] === 0x00 &&
+        bytes[i + 3] === 0x19 &&
+        bytes[i + 4] === 0xfa
+      ) {
+        drawerCount++;
+      }
+    }
+    expect(drawerCount).toBe(1);
   });
 });

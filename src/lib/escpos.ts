@@ -1,5 +1,13 @@
 import { formatCurrency } from '@/lib/utils';
-import type { PrintableOrderItem, PrintableTicket, Restaurant, ThermalPrinter } from '@/types';
+import type {
+  PrintableOrderItem,
+  PrintableTicket,
+  PrinterRole,
+  Restaurant,
+  ThermalPrinter,
+} from '@/types';
+
+export type SingleTicketMode = Exclude<PrinterRole, 'both'>;
 
 const ESC = 0x1b;
 const GS = 0x1d;
@@ -86,6 +94,21 @@ export function isKitchenStyleRole(role: ThermalPrinter['role']): boolean {
 }
 
 /**
+ * Resolves the ordered ticket layouts a printer produces for a single order.
+ * A combo `both` printer outputs the main Receipt Bill first, then the Kitchen KOT.
+ */
+export function resolvePrinterTicketModes(
+  role: PrinterRole,
+  roleFilter?: PrinterRole[]
+): SingleTicketMode[] {
+  const baseModes: SingleTicketMode[] =
+    role === 'both' ? ['owner', 'kitchen'] : [role];
+  if (!roleFilter || roleFilter.length === 0) return baseModes;
+  if (roleFilter.includes('both')) return baseModes;
+  return baseModes.filter((m) => roleFilter.includes(m));
+}
+
+/**
  * Builds plain-text ticket lines for both on-screen preview and ESC/POS output.
  * Owner receipts include pricing/totals; Kitchen KOTs focus on big readable dish quantities & notes.
  */
@@ -93,12 +116,15 @@ export function buildTicketLines(
   printer: ThermalPrinter,
   restaurant: Pick<Restaurant, 'name' | 'address' | 'city' | 'phone' | 'currency'>,
   ticket: PrintableTicket,
-  forRawEscPos = false
+  forRawEscPos = false,
+  modeOverride?: SingleTicketMode
 ): string[] {
+  const effectiveRole: SingleTicketMode =
+    modeOverride ?? (printer.role === 'both' ? 'owner' : printer.role);
   const width = getLineWidth(printer.paperWidth);
   const sep = '-'.repeat(width);
   const dbl = '='.repeat(width);
-  const kitchenMode = isKitchenStyleRole(printer.role);
+  const kitchenMode = isKitchenStyleRole(effectiveRole);
   const showPrices = !kitchenMode || printer.showPricesOnKitchen;
   const items = filterItemsForPrinter(ticket.items, printer);
   const fmtMoney = (amt: number) => {
@@ -109,7 +135,7 @@ export function buildTicketLines(
   const lines: string[] = [];
 
   if (kitchenMode) {
-    const headerTitle = printer.role === 'bar' ? 'BAR / BEVERAGE KOT' : 'KITCHEN ORDER TICKET';
+    const headerTitle = effectiveRole === 'bar' ? 'BAR / BEVERAGE KOT' : 'KITCHEN ORDER TICKET';
     lines.push(dbl);
     lines.push(centerText(headerTitle, width));
     lines.push(centerText(printer.name.toUpperCase(), width));
@@ -202,7 +228,7 @@ export function buildTicketLines(
     lines.push(twoCol('TOTAL', fmtMoney(taxable + taxAmount), width));
     lines.push(dbl);
     if (ticket.paymentMethod || ticket.paymentStatus) {
-      const methodLabel = ticket.paymentMethod === 'upi' ? 'UPI' : 'Pay at Counter';
+      const methodLabel = ticket.paymentMethod === 'upi' ? 'UPI' : 'Counter / UPI';
       const statusLabel = (ticket.paymentStatus ?? 'unpaid').toUpperCase();
       lines.push(twoCol(`Pay: ${methodLabel}`, statusLabel, width));
       lines.push(sep);
@@ -223,12 +249,14 @@ export function buildTicketLines(
 }
 
 /**
- * Encodes a ticket into raw ESC/POS bytes suitable for 58mm/80mm thermal printers.
+ * Encodes one or more ticket sections into raw ESC/POS bytes suitable for 58mm/80mm thermal printers.
+ * Combo (`both`) printers emit the Owner Receipt followed by the Kitchen KOT in one print job.
  */
 export function buildEscPosBytes(
   printer: ThermalPrinter,
   restaurant: Pick<Restaurant, 'name' | 'address' | 'city' | 'phone' | 'currency'>,
-  ticket: PrintableTicket
+  ticket: PrintableTicket,
+  modesOverride?: SingleTicketMode[]
 ): Uint8Array {
   const encoder = new TextEncoder();
   const chunks: number[] = [];
@@ -242,37 +270,56 @@ export function buildEscPosBytes(
     chunks.push(LF);
   };
 
+  const modes =
+    modesOverride && modesOverride.length > 0
+      ? modesOverride
+      : resolvePrinterTicketModes(printer.role);
+  const copies = Math.max(1, Math.min(5, printer.copies || 1));
+
   // Initialize printer
   pushBytes([ESC, 0x40]);
   // Select Font A (standard)
   pushBytes([ESC, 0x4d, 0x00]);
-  // Leading feed lines wake up thermal head & clear unprintable top dead-zone so line 1 never clips
-  pushBytes([LF, LF]);
-
-  const lines = buildTicketLines(printer, restaurant, ticket, true);
-  const copies = Math.max(1, Math.min(5, printer.copies || 1));
 
   for (let c = 0; c < copies; c++) {
-    // Slightly emphasize first header line
-    pushBytes([ESC, 0x45, 0x01]);
-    if (lines[0]) pushTextLine(lines[0]);
-    pushBytes([ESC, 0x45, 0x00]);
+    let drawerKickedThisCopy = false;
 
-    for (let i = 1; i < lines.length; i++) {
-      pushTextLine(lines[i]);
-    }
+    for (const mode of modes) {
+      // Leading feed lines wake up thermal head & clear unprintable top dead-zone so line 1 never clips
+      pushBytes([LF, LF]);
 
-    // Feed extra blank lines so tear bar clears text
-    pushBytes([LF, LF, LF]);
+      const lines = buildTicketLines(printer, restaurant, ticket, true, mode);
 
-    if (printer.openCashDrawer && !isKitchenStyleRole(printer.role)) {
-      // Standard kick pulse on pin 2
-      pushBytes([ESC, 0x70, 0x00, 0x19, 0xfa]);
-    }
+      // Slightly emphasize first header line
+      pushBytes([ESC, 0x45, 0x01]);
+      if (lines[0]) pushTextLine(lines[0]);
+      pushBytes([ESC, 0x45, 0x00]);
 
-    if (printer.autoCut) {
-      // Partial cut (GS V 66 0)
-      pushBytes([GS, 0x56, 0x42, 0x00]);
+      for (let i = 1; i < lines.length; i++) {
+        pushTextLine(lines[i]);
+      }
+
+      // Feed extra blank lines so tear bar clears text
+      pushBytes([LF, LF, LF]);
+
+      if (
+        printer.openCashDrawer &&
+        !isKitchenStyleRole(mode) &&
+        !drawerKickedThisCopy
+      ) {
+        // Standard kick pulse on pin 2 (once per order copy on receipt ticket)
+        pushBytes([ESC, 0x70, 0x00, 0x19, 0xfa]);
+        drawerKickedThisCopy = true;
+      }
+
+      if (printer.autoCut) {
+        // Partial cut (GS V 66 0)
+        pushBytes([GS, 0x56, 0x42, 0x00]);
+      } else if (modes.length > 1 && mode !== modes[modes.length - 1]) {
+        // Manual tear separator when auto-cut is disabled
+        pushTextLine('-'.repeat(getLineWidth(printer.paperWidth)));
+        pushBytes([LF, LF]);
+      }
     }
   }
 

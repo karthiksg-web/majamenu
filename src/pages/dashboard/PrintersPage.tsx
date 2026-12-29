@@ -44,8 +44,13 @@ import { Modal } from '@/components/ui/Modal';
 
 const ROLE_META: Record<
   PrinterRole,
-  { label: string; description: string; badgeVariant: 'brand' | 'warning' | 'info' | 'default' }
+  { label: string; description: string; badgeVariant: 'brand' | 'warning' | 'info' | 'success' | 'default' }
 > = {
+  both: {
+    label: 'Bill + KOT (1 Printer)',
+    description: 'Prints Main Receipt Bill + Kitchen KOT on the same printer',
+    badgeVariant: 'success',
+  },
   owner: {
     label: 'Owner Receipt',
     description: 'Full bill with prices, GST, total & branding',
@@ -134,16 +139,18 @@ export function PrintersPage() {
     setEditingPrinter(null);
     setRole(presetRole);
     setName(
-      presetRole === 'owner'
-        ? 'Owner Counter Printer'
-        : presetRole === 'kitchen'
-          ? 'Main Kitchen KOT Printer'
-          : presetRole === 'bar'
-            ? 'Beverage Bar Printer'
-            : 'Thermal Printer'
+      presetRole === 'both'
+        ? 'Main Counter Printer (Bill + KOT)'
+        : presetRole === 'owner'
+          ? 'Owner Counter Printer'
+          : presetRole === 'kitchen'
+            ? 'Main Kitchen KOT Printer'
+            : presetRole === 'bar'
+              ? 'Beverage Bar Printer'
+              : 'Thermal Printer'
     );
     setConnectionType('browser');
-    setPaperWidth(presetRole === 'owner' ? 80 : 58);
+    setPaperWidth(presetRole === 'owner' || presetRole === 'both' ? 80 : 58);
     setIsDefault(true);
     setCopies(1);
     setAutoCut(true);
@@ -202,7 +209,7 @@ export function PrintersPage() {
         isDefault,
         copies: Math.max(1, Math.min(5, Number(copies) || 1)),
         autoCut,
-        openCashDrawer: role === 'owner' ? openCashDrawer : false,
+        openCashDrawer: role === 'owner' || role === 'both' ? openCashDrawer : false,
         showPricesOnKitchen,
         categoryFilterNames,
         usbVendorId,
@@ -309,8 +316,11 @@ export function PrintersPage() {
   }
 
   const printers = printersQuery.data ?? [];
-  const ownerCount = printers.filter((p) => p.role === 'owner').length;
-  const kitchenCount = printers.filter((p) => p.role === 'kitchen' || p.role === 'bar').length;
+  const comboCount = printers.filter((p) => p.role === 'both').length;
+  const ownerCount = printers.filter((p) => p.role === 'owner' || p.role === 'both').length;
+  const kitchenCount = printers.filter(
+    (p) => p.role === 'kitchen' || p.role === 'bar' || p.role === 'both'
+  ).length;
   const enabledCount = printers.filter((p) => p.isEnabled).length;
 
   return (
@@ -320,8 +330,8 @@ export function PrintersPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Thermal Printers</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Configure multiple thermal printers — e.g. one for the <strong>Owner Receipt</strong>{' '}
-            counter and one or more for <strong>Kitchen KOT</strong> stations.
+            Use <strong>1 main printer for both Bill &amp; KOT</strong> (great for small cafés &amp;
+            hotels) or connect <strong>multiple separate printers</strong> for billing, kitchen &amp; bar.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -331,7 +341,7 @@ export function PrintersPage() {
               Test Print All ({enabledCount})
             </Button>
           )}
-          <Button onClick={() => openPresetModal('owner')}>
+          <Button onClick={() => openPresetModal('both')}>
             <Plus className="h-4 w-4" />
             Add Printer
           </Button>
@@ -343,10 +353,13 @@ export function PrintersPage() {
         <Card>
           <CardContent className="pt-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">Owner Receipt Printers</span>
+              <span className="text-xs font-medium text-slate-500">Receipt / Bill Printers</span>
               <Receipt className="h-4 w-4 text-brand-600" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-slate-900">{ownerCount}</p>
+            {comboCount > 0 && (
+              <p className="mt-0.5 text-[11px] text-slate-500">incl. {comboCount} combo (Bill + KOT)</p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -356,6 +369,9 @@ export function PrintersPage() {
               <ChefHat className="h-4 w-4 text-amber-600" />
             </div>
             <p className="mt-2 font-display text-2xl font-bold text-slate-900">{kitchenCount}</p>
+            {comboCount > 0 && (
+              <p className="mt-0.5 text-[11px] text-slate-500">incl. {comboCount} combo (Bill + KOT)</p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -370,34 +386,52 @@ export function PrintersPage() {
       </div>
 
       {/* Quick-Add Presets */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => openPresetModal('both')}
+          className="flex items-start gap-3.5 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-4 text-left transition-colors hover:border-emerald-500 hover:bg-emerald-50"
+        >
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+            <Printer className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="font-semibold text-slate-900">+ 1 Printer (Bill + KOT)</p>
+              <Badge variant="success">Small Café</Badge>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Prints Main Bill + Kitchen KOT together on one 80mm or 58mm roll.
+            </p>
+          </div>
+        </button>
         <button
           type="button"
           onClick={() => openPresetModal('owner')}
-          className="flex items-center gap-4 rounded-xl border-2 border-dashed border-brand-200 bg-brand-50/40 p-4 text-left transition-colors hover:border-brand-400 hover:bg-brand-50"
+          className="flex items-start gap-3.5 rounded-xl border-2 border-dashed border-brand-200 bg-brand-50/40 p-4 text-left transition-colors hover:border-brand-400 hover:bg-brand-50"
         >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
             <Receipt className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-semibold text-slate-900">+ Add Owner Receipt Printer</p>
-            <p className="text-xs text-slate-600">
-              80mm bill layout with restaurant header, prices, GST &amp; total.
+            <p className="font-semibold text-slate-900">+ Owner Receipt Only</p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Separate 80mm counter bill printer with prices, GST &amp; total.
             </p>
           </div>
         </button>
         <button
           type="button"
           onClick={() => openPresetModal('kitchen')}
-          className="flex items-center gap-4 rounded-xl border-2 border-dashed border-amber-200 bg-amber-50/40 p-4 text-left transition-colors hover:border-amber-400 hover:bg-amber-50"
+          className="flex items-start gap-3.5 rounded-xl border-2 border-dashed border-amber-200 bg-amber-50/40 p-4 text-left transition-colors hover:border-amber-400 hover:bg-amber-50"
         >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
             <ChefHat className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-semibold text-slate-900">+ Add Kitchen KOT Printer</p>
-            <p className="text-xs text-slate-600">
-              58mm kitchen ticket with quantities, notes &amp; category routing (no prices by default).
+            <p className="font-semibold text-slate-900">+ Kitchen KOT Only</p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Separate 58mm kitchen ticket with quantities, notes &amp; routing.
             </p>
           </div>
         </button>
@@ -576,12 +610,13 @@ export function PrintersPage() {
                   const nextRole = e.target.value as PrinterRole;
                   setRole(nextRole);
                   if (!editingPrinter) {
-                    setPaperWidth(nextRole === 'owner' ? 80 : 58);
+                    setPaperWidth(nextRole === 'owner' || nextRole === 'both' ? 80 : 58);
                   }
                 }}
               >
-                <option value="owner">Owner / Cashier Receipt</option>
-                <option value="kitchen">Kitchen KOT Printer</option>
+                <option value="both">Bill + KOT (Same Printer — Small Café / Hotel)</option>
+                <option value="owner">Owner / Cashier Receipt Only</option>
+                <option value="kitchen">Kitchen KOT Printer Only</option>
                 <option value="bar">Bar / Beverage KOT Printer</option>
                 <option value="other">Other Station</option>
               </Select>
@@ -701,7 +736,7 @@ export function PrintersPage() {
               />
             </div>
 
-            {role === 'owner' && (
+            {(role === 'owner' || role === 'both') && (
               <>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="p-header">Receipt Header Note (optional)</Label>
@@ -733,12 +768,13 @@ export function PrintersPage() {
                 <span className="text-sm text-slate-700">Auto-cut paper (ESC/POS)</span>
                 <Switch checked={autoCut} onCheckedChange={setAutoCut} />
               </div>
-              {role === 'owner' ? (
+              {(role === 'owner' || role === 'both') && (
                 <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                  <span className="text-sm text-slate-700">Kick open cash drawer after print</span>
+                  <span className="text-sm text-slate-700">Kick open cash drawer after bill print</span>
                   <Switch checked={openCashDrawer} onCheckedChange={setOpenCashDrawer} />
                 </div>
-              ) : (
+              )}
+              {(role === 'kitchen' || role === 'bar' || role === 'both') && (
                 <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
                   <span className="text-sm text-slate-700">Show prices on Kitchen / Bar KOT</span>
                   <Switch
@@ -774,15 +810,62 @@ export function PrintersPage() {
       >
         {previewPrinter && (
           <div className="space-y-4">
-            <div className="flex justify-center rounded-xl bg-slate-100 p-4">
-              <pre
-                className="overflow-x-auto rounded-lg border border-slate-300 bg-white p-4 font-mono text-xs leading-snug text-slate-900 shadow-sm"
-                style={{ width: previewPrinter.paperWidth === 58 ? '280px' : '380px' }}
-              >
-                {buildTicketLines(previewPrinter, activeRestaurant, createSampleTicket(), false).join(
-                  '\n'
-                )}
-              </pre>
+            <div className="flex flex-col items-center gap-4 rounded-xl bg-slate-100 p-4">
+              {previewPrinter.role === 'both' ? (
+                <>
+                  <div className="w-full max-w-full space-y-1.5 text-center">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      1. Main Customer / Owner Bill
+                    </p>
+                    <pre
+                      className="mx-auto overflow-x-auto rounded-lg border border-slate-300 bg-white p-4 text-left font-mono text-xs leading-snug text-slate-900 shadow-sm"
+                      style={{ width: previewPrinter.paperWidth === 58 ? '280px' : '380px' }}
+                    >
+                      {buildTicketLines(
+                        previewPrinter,
+                        activeRestaurant,
+                        createSampleTicket(),
+                        false,
+                        'owner'
+                      ).join('\n')}
+                    </pre>
+                  </div>
+                  <div className="flex w-full max-w-xs items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="h-px flex-1 border-t border-dashed border-slate-400" />
+                    Auto-Cut / Tear Here
+                    <span className="h-px flex-1 border-t border-dashed border-slate-400" />
+                  </div>
+                  <div className="w-full max-w-full space-y-1.5 text-center">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      2. Kitchen Order Ticket (KOT)
+                    </p>
+                    <pre
+                      className="mx-auto overflow-x-auto rounded-lg border border-slate-300 bg-white p-4 text-left font-mono text-xs leading-snug text-slate-900 shadow-sm"
+                      style={{ width: previewPrinter.paperWidth === 58 ? '280px' : '380px' }}
+                    >
+                      {buildTicketLines(
+                        previewPrinter,
+                        activeRestaurant,
+                        createSampleTicket(),
+                        false,
+                        'kitchen'
+                      ).join('\n')}
+                    </pre>
+                  </div>
+                </>
+              ) : (
+                <pre
+                  className="overflow-x-auto rounded-lg border border-slate-300 bg-white p-4 font-mono text-xs leading-snug text-slate-900 shadow-sm"
+                  style={{ width: previewPrinter.paperWidth === 58 ? '280px' : '380px' }}
+                >
+                  {buildTicketLines(
+                    previewPrinter,
+                    activeRestaurant,
+                    createSampleTicket(),
+                    false
+                  ).join('\n')}
+                </pre>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setPreviewPrinter(null)}>

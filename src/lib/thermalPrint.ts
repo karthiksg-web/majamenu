@@ -1,4 +1,10 @@
-import { buildEscPosBytes, buildTicketLines, filterItemsForPrinter } from './escpos';
+import {
+  buildEscPosBytes,
+  buildTicketLines,
+  filterItemsForPrinter,
+  resolvePrinterTicketModes,
+  type SingleTicketMode,
+} from './escpos';
 import type { PrintableTicket, Restaurant, ThermalPrinter } from '@/types';
 
 // Minimal WebUSB / Web Bluetooth typings for strict TS builds without extra @types packages.
@@ -105,16 +111,19 @@ function escapeHtml(text: string): string {
 function printViaBrowserDialog(
   printer: ThermalPrinter,
   restaurant: Pick<Restaurant, 'name' | 'address' | 'city' | 'phone' | 'currency'>,
-  ticket: PrintableTicket
+  ticket: PrintableTicket,
+  modes: SingleTicketMode[]
 ): void {
-  const lines = buildTicketLines(printer, restaurant, ticket, false);
   const copies = Math.max(1, Math.min(5, printer.copies || 1));
   const widthMm = printer.paperWidth === 58 ? '58mm' : '80mm';
   const fontSize = printer.paperWidth === 58 ? '11px' : '12px';
 
-  const blockHtml = `<pre class="ticket">${escapeHtml(lines.join('\n'))}</pre>`;
+  const ticketSections = modes.map((mode) => {
+    const lines = buildTicketLines(printer, restaurant, ticket, false, mode);
+    return `<pre class="ticket">${escapeHtml(lines.join('\n'))}</pre>`;
+  });
   const bodyHtml = Array.from({ length: copies })
-    .map(() => blockHtml)
+    .flatMap(() => ticketSections)
     .join('<div class="cut"></div>');
 
   const win = window.open('', '_blank', 'width=420,height=640');
@@ -264,14 +273,20 @@ async function printViaNetworkBridge(bytes: Uint8Array, printer: ThermalPrinter)
 export async function printTicketToPrinter(
   printer: ThermalPrinter,
   restaurant: Pick<Restaurant, 'name' | 'address' | 'city' | 'phone' | 'currency'>,
-  ticket: PrintableTicket
+  ticket: PrintableTicket,
+  modesOverride?: SingleTicketMode[]
 ): Promise<void> {
+  const modes =
+    modesOverride && modesOverride.length > 0
+      ? modesOverride
+      : resolvePrinterTicketModes(printer.role);
+
   if (printer.connectionType === 'browser') {
-    printViaBrowserDialog(printer, restaurant, ticket);
+    printViaBrowserDialog(printer, restaurant, ticket, modes);
     return;
   }
 
-  const bytes = buildEscPosBytes(printer, restaurant, ticket);
+  const bytes = buildEscPosBytes(printer, restaurant, ticket, modes);
 
   if (printer.connectionType === 'webusb') {
     await printViaWebUsb(bytes, printer);
@@ -295,6 +310,8 @@ export interface DispatchSummary {
 
 /**
  * Automatically routes an order ticket to all enabled matching thermal printers.
+ * Combo (`both`) printers print the Main Receipt Bill and Kitchen KOT together on one printer,
+ * and also respond to targeted reprints (e.g. Owner Bill only or Kitchen KOT only).
  * Printers whose category filter matches zero items in this order are safely skipped.
  */
 export async function dispatchOrderToPrinters(
@@ -305,21 +322,27 @@ export async function dispatchOrderToPrinters(
 ): Promise<DispatchSummary> {
   const summary: DispatchSummary = { printed: [], skipped: [], failed: [] };
 
-  const targets = printers.filter((p) => {
-    if (!p.isEnabled) return false;
-    if (roleFilter && !roleFilter.includes(p.role)) return false;
-    return true;
-  });
+  for (const printer of printers) {
+    if (!printer.isEnabled) continue;
+    const modes = resolvePrinterTicketModes(printer.role, roleFilter);
+    if (modes.length === 0) continue;
 
-  for (const printer of targets) {
     const matchedItems = filterItemsForPrinter(ticket.items, printer);
     if (matchedItems.length === 0) {
       summary.skipped.push(printer.name);
       continue;
     }
     try {
-      await printTicketToPrinter(printer, restaurant, ticket);
-      summary.printed.push(printer.name);
+      await printTicketToPrinter(printer, restaurant, ticket, modes);
+      const suffix =
+        printer.role === 'both'
+          ? modes.length > 1
+            ? ' (Bill + KOT)'
+            : modes[0] === 'owner'
+              ? ' (Bill)'
+              : ' (KOT)'
+          : '';
+      summary.printed.push(`${printer.name}${suffix}`);
     } catch (err) {
       summary.failed.push({
         name: printer.name,

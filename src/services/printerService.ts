@@ -67,7 +67,7 @@ export async function createPrinter(input: SavePrinterInput): Promise<ThermalPri
     isDefault: input.isDefault,
     copies: Math.max(1, Math.min(5, Math.round(input.copies || 1))),
     autoCut: input.autoCut,
-    openCashDrawer: input.role === 'owner' ? input.openCashDrawer : false,
+    openCashDrawer: input.role === 'owner' || input.role === 'both' ? input.openCashDrawer : false,
     showPricesOnKitchen: input.showPricesOnKitchen,
     categoryFilterNames: input.categoryFilterNames,
     usbVendorId: input.usbVendorId,

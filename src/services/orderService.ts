@@ -119,13 +119,13 @@ export interface SubmitCustomerQrOrderInput {
   notes?: string;
   items: PrintableOrderItem[];
   taxPercent: number;
-  paymentMethod: OrderPaymentMethod;
-  upiTimeoutMinutes?: number;
+  paymentMethod?: OrderPaymentMethod;
 }
 
 /**
  * Submits a customer QR table order with status `pending` and paymentStatus `unpaid`
  * (enforced server-side by Firestore Security Rules — owner/staff must approve before KOT prints).
+ * Customers pay at the counter (Cash or Counter UPI).
  */
 export async function submitCustomerQrOrder(
   input: SubmitCustomerQrOrderInput
@@ -137,10 +137,6 @@ export async function submitCustomerQrOrder(
   const ref = doc(collection(db, 'orders'));
   const now = Date.now();
   const { subtotal, total } = calculateOrderTotals(input.items, input.taxPercent, 0);
-
-  const timeoutMins = Math.max(1, Math.min(60, Math.round(input.upiTimeoutMinutes ?? 5)));
-  const paymentExpiresAt =
-    input.paymentMethod === 'upi' ? now + timeoutMins * 60_000 : undefined;
 
   const record: OrderRecord = {
     id: ref.id,
@@ -157,9 +153,8 @@ export async function submitCustomerQrOrder(
     discountAmount: 0,
     total,
     status: 'pending',
-    paymentMethod: input.paymentMethod,
+    paymentMethod: 'counter',
     paymentStatus: 'unpaid',
-    paymentExpiresAt,
     printedPrinters: [],
     createdByUid: 'customer_qr',
     createdByName: input.customerName?.trim() || 'QR Guest',

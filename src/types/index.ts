@@ -226,7 +226,7 @@ export interface VisibilityResult {
   nextAvailability?: string;
 }
 
-export type PrinterRole = 'owner' | 'kitchen' | 'bar' | 'other';
+export type PrinterRole = 'both' | 'owner' | 'kitchen' | 'bar' | 'other';
 
 export type PrinterConnectionType = 'browser' | 'webusb' | 'webbluetooth' | 'network';
 
