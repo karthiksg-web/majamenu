@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
 import { slugify } from '@/lib/utils';
+import type { ParsedMenuImport } from '@/lib/menuImport';
 import type {
   Category,
   DishLabel,
@@ -435,4 +436,167 @@ export async function duplicateMenuItem(item: MenuItem, targetCategoryId: string
     portionDetails: item.portionDetails,
     sortOrder,
   });
+}
+
+// ---------- Bulk JSON Menu Import ----------
+
+const FIRESTORE_BATCH_LIMIT = 400;
+
+interface BatchOp {
+  apply: (batch: ReturnType<typeof writeBatch>) => void;
+}
+
+async function commitBatchOps(db: ReturnType<typeof getFirebaseDb>, ops: BatchOp[]): Promise<void> {
+  for (let i = 0; i < ops.length; i += FIRESTORE_BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    const chunk = ops.slice(i, i + FIRESTORE_BATCH_LIMIT);
+    chunk.forEach((op) => op.apply(batch));
+    await batch.commit();
+  }
+}
+
+export interface MenuImportSummary {
+  categoriesCreated: number;
+  categoriesReused: number;
+  itemsCreated: number;
+  itemsDeleted: number;
+}
+
+/**
+ * Bulk-imports validated JSON categories and dishes into an existing menu.
+ * Automatically chunks writes to stay safely below Firestore's 500-op batch limit.
+ */
+export async function importMenuJsonIntoExisting(
+  menuId: string,
+  restaurantId: string,
+  data: ParsedMenuImport,
+  mode: 'merge' | 'replace' = 'merge'
+): Promise<MenuImportSummary> {
+  const db = getFirebaseDb();
+  const now = Date.now();
+  const ops: BatchOp[] = [];
+
+  let categoriesCreated = 0;
+  let categoriesReused = 0;
+  let itemsCreated = 0;
+  let itemsDeleted = 0;
+
+  const existingCatByName = new Map<string, Category>();
+  let nextCatSortOrder = 0;
+  const nextItemSortByCat = new Map<string, number>();
+
+  const [existingCats, existingItems] = await Promise.all([
+    fetchMenuCategories(menuId, restaurantId),
+    fetchMenuItems(menuId, restaurantId),
+  ]);
+
+  if (mode === 'replace') {
+    existingCats.forEach((cat) => {
+      ops.push({ apply: (batch) => batch.delete(doc(db, 'categories', cat.id)) });
+    });
+    existingItems.forEach((item) => {
+      itemsDeleted += 1;
+      ops.push({ apply: (batch) => batch.delete(doc(db, 'menu_items', item.id)) });
+    });
+  } else {
+    existingCats.forEach((cat) => {
+      existingCatByName.set(cat.name.trim().toLowerCase(), cat);
+      nextCatSortOrder = Math.max(nextCatSortOrder, (cat.sortOrder ?? 0) + 1);
+    });
+    existingItems.forEach((item) => {
+      const nextOrder = Math.max(nextItemSortByCat.get(item.categoryId) ?? 0, (item.sortOrder ?? 0) + 1);
+      nextItemSortByCat.set(item.categoryId, nextOrder);
+    });
+  }
+
+  for (const catInput of data.categories) {
+    const key = catInput.name.trim().toLowerCase();
+    let categoryId: string;
+
+    if (mode === 'merge' && existingCatByName.has(key)) {
+      categoryId = existingCatByName.get(key)!.id;
+      categoriesReused += 1;
+    } else {
+      const catRef = doc(collection(db, 'categories'));
+      categoryId = catRef.id;
+      categoriesCreated += 1;
+      const catDoc: Category = {
+        id: catRef.id,
+        menuId,
+        restaurantId,
+        name: catInput.name.trim(),
+        description: catInput.description.trim(),
+        translations: catInput.translations,
+        sortOrder: nextCatSortOrder,
+        isVisible: catInput.isVisible,
+        createdAt: now,
+        updatedAt: now,
+      };
+      nextCatSortOrder += 1;
+      ops.push({ apply: (batch) => batch.set(catRef, catDoc) });
+    }
+
+    let itemSortOrder = nextItemSortByCat.get(categoryId) ?? 0;
+    for (const itemInput of catInput.items) {
+      const itemRef = doc(collection(db, 'menu_items'));
+      itemsCreated += 1;
+      const itemDoc: MenuItem = {
+        id: itemRef.id,
+        menuId,
+        restaurantId,
+        categoryId,
+        name: itemInput.name.trim(),
+        description: itemInput.description.trim(),
+        price: itemInput.price,
+        variants: itemInput.variants,
+        isSpecial: itemInput.isSpecial,
+        imageUrl: itemInput.imageUrl,
+        foodType: itemInput.foodType,
+        isAvailable: itemInput.isAvailable,
+        labels: itemInput.labels,
+        allergens: itemInput.allergens,
+        prepTimeMinutes: itemInput.prepTimeMinutes,
+        portionDetails: itemInput.portionDetails,
+        translations: itemInput.translations,
+        sortOrder: itemSortOrder,
+        createdAt: now,
+        updatedAt: now,
+      };
+      itemSortOrder += 1;
+      ops.push({ apply: (batch) => batch.set(itemRef, itemDoc) });
+    }
+    nextItemSortByCat.set(categoryId, itemSortOrder);
+  }
+
+  await commitBatchOps(db, ops);
+  await updateMenu(menuId, {});
+
+  return {
+    categoriesCreated,
+    categoriesReused,
+    itemsCreated,
+    itemsDeleted,
+  };
+}
+
+/**
+ * Creates a brand-new Draft menu and bulk-imports validated JSON categories and dishes into it.
+ */
+export async function createMenuFromImport(
+  restaurantId: string,
+  restaurantSlug: string,
+  data: ParsedMenuImport,
+  overrides?: { name?: string; description?: string; language?: string; theme?: MenuThemeId }
+): Promise<{ menu: Menu; summary: MenuImportSummary }> {
+  const menu = await createMenu({
+    restaurantId,
+    restaurantSlug,
+    name: (overrides?.name?.trim() || data.name?.trim() || 'Imported Menu'),
+    description: (overrides?.description?.trim() ?? data.description ?? ''),
+    language: overrides?.language || data.language || 'en',
+    theme: overrides?.theme || data.theme || 'classic',
+  });
+
+  const summary = await importMenuJsonIntoExisting(menu.id, restaurantId, data, 'merge');
+  return { menu, summary };
 }

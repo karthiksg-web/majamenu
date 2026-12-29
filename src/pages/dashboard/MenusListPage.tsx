@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -12,10 +12,12 @@ import {
   Search,
   Trash2,
   BookOpen,
+  FileJson,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   createMenu,
+  createMenuFromImport,
   deleteMenu,
   duplicateMenu,
   fetchRestaurantCategoryCounts,
@@ -26,22 +28,26 @@ import {
 } from '@/services/menuService';
 import { evaluateMenuVisibility, formatScheduleSummary } from '@/lib/visibility';
 import { MENU_THEMES } from '@/lib/utils';
+import type { ParsedMenuImport } from '@/lib/menuImport';
 import type { Menu, MenuThemeId } from '@/types';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge, Switch } from '@/components/ui/Badge';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
+import { MenuJsonImportModal } from '@/components/menu/MenuJsonImportModal';
 
 type FilterMode = 'all' | 'draft' | 'published' | 'active' | 'inactive';
 
 export function MenusListPage() {
   const { activeRestaurant } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     type: 'publish' | 'unpublish' | 'deactivate' | 'delete';
     menu: Menu;
@@ -142,6 +148,28 @@ export function MenusListPage() {
       toast.error(err instanceof Error ? err.message : 'Could not duplicate menu.'),
   });
 
+  const importMutation = useMutation({
+    mutationFn: ({
+      data,
+      menuNameOverride,
+    }: {
+      data: ParsedMenuImport;
+      menuNameOverride?: string;
+    }) =>
+      createMenuFromImport(activeRestaurant!.id, activeRestaurant!.slug, data, {
+        name: menuNameOverride,
+      }),
+    onSuccess: ({ menu, summary }) => {
+      toast.success(
+        `Imported "${menu.name}" with ${summary.categoriesCreated} category(ies) & ${summary.itemsCreated} dish(es)!`
+      );
+      setImportOpen(false);
+      invalidate();
+      navigate(`/app/menus/${menu.id}`);
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'JSON import failed.'),
+  });
+
   const filteredMenus = useMemo(() => {
     const list = menusQuery.data ?? [];
     return list.filter((m) => {
@@ -179,10 +207,16 @@ export function MenusListPage() {
             Manage Breakfast, Lunch, Dinner, and Specials with independent Publish and Active controls.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Create Menu
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <FileJson className="h-4 w-4" />
+            Import JSON
+          </Button>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Create Menu
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -228,10 +262,16 @@ export function MenusListPage() {
               Each menu gets its own permanent QR code, categories, dishes, and schedule.
             </p>
             {menusQuery.data?.length === 0 && (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Create Menu
-              </Button>
+              <div className="mt-1 flex flex-wrap justify-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                  <FileJson className="h-4 w-4" />
+                  Import JSON
+                </Button>
+                <Button size="sm" onClick={() => setCreateOpen(true)}>
+                  <Plus className="h-4 w-4" />
+                  Create Menu
+                </Button>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -509,6 +549,17 @@ export function MenusListPage() {
           )}
         </div>
       </Modal>
+
+      <MenuJsonImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        currency={activeRestaurant.currency}
+        targetMode="create_menu"
+        importing={importMutation.isPending}
+        onConfirmImport={async ({ data, menuNameOverride }) => {
+          await importMutation.mutateAsync({ data, menuNameOverride });
+        }}
+      />
     </div>
   );
 }

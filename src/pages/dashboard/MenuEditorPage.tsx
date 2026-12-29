@@ -19,11 +19,16 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   ArrowLeft,
+  Camera,
   Clock,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
+  FileJson,
   GripVertical,
+  ImagePlus,
+  Loader2,
   Plus,
   QrCode,
   Trash2,
@@ -39,6 +44,7 @@ import {
   fetchMenuById,
   fetchMenuCategories,
   fetchMenuItems,
+  importMenuJsonIntoExisting,
   reorderCategories,
   reorderMenuItems,
   setMenuActive,
@@ -48,6 +54,7 @@ import {
   updateMenuItem,
   updateMenuSchedule,
 } from '@/services/menuService';
+import { buildMenuExportPayload, type ParsedMenuImport } from '@/lib/menuImport';
 import { uploadRestaurantImage } from '@/services/storageService';
 import { evaluateMenuVisibility, formatScheduleSummary } from '@/lib/visibility';
 import {
@@ -63,6 +70,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, Switch } from '@/components/ui/Badge';
 import { Input, Label, Select, Textarea } from '@/components/ui/FormControls';
 import { Modal } from '@/components/ui/Modal';
+import { MenuJsonImportModal } from '@/components/menu/MenuJsonImportModal';
 
 function SortableCategoryRow({
   category,
@@ -133,6 +141,10 @@ function SortableCategoryRow({
 function SortableDishRow({
   item,
   currency,
+  categoryLabel,
+  disableReorder = false,
+  uploadingPhoto = false,
+  onQuickPhotoUpload,
   onToggleAvailable,
   onEdit,
   onDuplicate,
@@ -140,6 +152,10 @@ function SortableDishRow({
 }: {
   item: MenuItem;
   currency: string;
+  categoryLabel?: string;
+  disableReorder?: boolean;
+  uploadingPhoto?: boolean;
+  onQuickPhotoUpload: (file: File) => void;
   onToggleAvailable: (next: boolean) => void;
   onEdit: () => void;
   onDuplicate: () => void;
@@ -147,6 +163,7 @@ function SortableDishRow({
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: item.id,
+    disabled: disableReorder,
   });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -162,27 +179,58 @@ function SortableDishRow({
         item.isAvailable ? 'bg-white' : 'bg-slate-50 opacity-75'
       }`}
     >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        className="cursor-grab text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-        aria-label={`Reorder ${item.name}`}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-
-      {item.imageUrl ? (
-        <img
-          src={item.imageUrl}
-          alt={item.name}
-          className="h-16 w-16 shrink-0 rounded-lg object-cover"
-        />
-      ) : (
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[10px] text-slate-400">
-          No photo
-        </div>
+      {!disableReorder && (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="cursor-grab text-slate-400 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          aria-label={`Reorder ${item.name}`}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
       )}
+
+      <label
+        className={`group relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border transition-colors ${
+          item.imageUrl
+            ? 'border-transparent'
+            : 'border-dashed border-amber-300 bg-amber-50/70 hover:border-brand-400 hover:bg-brand-50'
+        }`}
+        title={item.imageUrl ? `Replace photo for ${item.name}` : `Upload photo for ${item.name}`}
+      >
+        {uploadingPhoto ? (
+          <Loader2 className="h-5 w-5 animate-spin text-brand-600" />
+        ) : item.imageUrl ? (
+          <>
+            <img
+              src={item.imageUrl}
+              alt={item.name}
+              className="h-full w-full object-cover"
+            />
+            <span className="absolute inset-0 flex items-center justify-center bg-slate-900/50 text-white opacity-0 transition-opacity group-hover:opacity-100">
+              <Camera className="h-4 w-4" />
+            </span>
+          </>
+        ) : (
+          <span className="flex flex-col items-center gap-0.5 text-[10px] font-medium text-amber-700 group-hover:text-brand-700">
+            <ImagePlus className="h-4 w-4" />
+            Photo
+          </span>
+        )}
+        <input
+          type="file"
+          accept="image/*"
+          disabled={uploadingPhoto}
+          className="hidden"
+          aria-label={`Upload photo for ${item.name}`}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) onQuickPhotoUpload(file);
+          }}
+        />
+      </label>
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -194,6 +242,7 @@ function SortableDishRow({
             <span className={`h-2 w-2 rounded-full ${food.dot}`} />
           </span>
           <p className="font-semibold text-slate-900">{item.name}</p>
+          {categoryLabel && <Badge variant="info">{categoryLabel}</Badge>}
           {item.isSpecial && <Badge variant="warning">Today&apos;s Special</Badge>}
           {!item.isAvailable && <Badge variant="danger">Sold Out</Badge>}
           {item.labels.map((lbl) => (
@@ -299,6 +348,10 @@ export function MenuEditorPage() {
   const [menuTitle, setMenuTitle] = useState('');
   const [menuDesc, setMenuDesc] = useState('');
 
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [showMissingPhotosOnly, setShowMissingPhotosOnly] = useState(false);
+  const [quickUploadingItemId, setQuickUploadingItemId] = useState<string | null>(null);
+
   const menuQuery = useQuery({
     queryKey: ['menu', menuId],
     queryFn: () => fetchMenuById(menuId!),
@@ -334,7 +387,21 @@ export function MenuEditorPage() {
 
   const menu = menuQuery.data;
   const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data]);
+  const missingPhotoCount = useMemo(
+    () => items.filter((i) => !i.imageUrl).length,
+    [items]
+  );
+  const categoryNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    orderedCats.forEach((c) => {
+      map[c.id] = c.name;
+    });
+    return map;
+  }, [orderedCats]);
   const visibleItems = useMemo(() => {
+    if (showMissingPhotosOnly) {
+      return items.filter((i) => !i.imageUrl);
+    }
     const filtered = selectedCategoryId
       ? items.filter((i) => i.categoryId === selectedCategoryId)
       : items;
@@ -343,7 +410,7 @@ export function MenuEditorPage() {
     return [...filtered].sort(
       (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
     );
-  }, [items, selectedCategoryId, orderedDishIds]);
+  }, [items, selectedCategoryId, orderedDishIds, showMissingPhotosOnly]);
 
   useEffect(() => {
     setOrderedDishIds([]);
@@ -558,6 +625,52 @@ export function MenuEditorPage() {
     }
   };
 
+  const handleQuickDishPhotoUpload = async (item: MenuItem, file: File) => {
+    if (!activeRestaurant) return;
+    setQuickUploadingItemId(item.id);
+    try {
+      const url = await uploadRestaurantImage(activeRestaurant.id, 'items', file);
+      await updateMenuItem(item.id, { imageUrl: url });
+      toast.success(`Photo added to ${item.name}!`);
+      invalidateAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Photo upload failed.');
+    } finally {
+      setQuickUploadingItemId(null);
+    }
+  };
+
+  const importJsonMutation = useMutation({
+    mutationFn: ({ data, mode }: { data: ParsedMenuImport; mode: 'merge' | 'replace' }) =>
+      importMenuJsonIntoExisting(menuId!, activeRestaurant!.id, data, mode),
+    onSuccess: (summary, vars) => {
+      setImportModalOpen(false);
+      if (vars.mode === 'replace') {
+        setSelectedCategoryId(null);
+      }
+      invalidateAll();
+      toast.success(
+        `Imported ${summary.itemsCreated} dish(es) across ${summary.categoriesCreated} new` +
+          (summary.categoriesReused > 0 ? ` & ${summary.categoriesReused} existing` : '') +
+          ' category(ies)!'
+      );
+    },
+    onError: (err) => toast.error(err instanceof Error ? err.message : 'JSON import failed.'),
+  });
+
+  const handleExportMenuJson = () => {
+    if (!menu) return;
+    const payload = buildMenuExportPayload(menu, orderedCats, items);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${menu.slug || 'menu'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${items.length} dish(es) to JSON.`);
+  };
+
   if (menuQuery.isLoading || !menu || !activeRestaurant) {
     return <p className="py-10 text-center text-sm text-slate-500">Loading menu editor...</p>;
   }
@@ -628,6 +741,19 @@ export function MenuEditorPage() {
               }}
             />
           </div>
+          <Button variant="outline" size="sm" onClick={() => setImportModalOpen(true)}>
+            <FileJson className="h-3.5 w-3.5" />
+            Import JSON
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={orderedCats.length === 0}
+            onClick={handleExportMenuJson}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export JSON
+          </Button>
           <Button variant="outline" size="sm" onClick={openScheduleModal}>
             <Clock className="h-3.5 w-3.5" />
             Schedule
@@ -714,21 +840,45 @@ export function MenuEditorPage() {
 
         {/* Dishes Panel */}
         <Card className="lg:col-span-8">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-3 sm:flex-row">
             <div>
               <CardTitle className="text-sm">
-                {orderedCats.find((c) => c.id === selectedCategoryId)?.name ?? 'Dishes'}
+                {showMissingPhotosOnly
+                  ? 'Dishes Missing Photos (All Categories)'
+                  : (orderedCats.find((c) => c.id === selectedCategoryId)?.name ?? 'Dishes')}
               </CardTitle>
-              <p className="text-xs text-slate-500">{visibleItems.length} dish(es) shown</p>
+              <p className="text-xs text-slate-500">
+                {visibleItems.length} dish(es) shown · Click any photo tile to upload instantly
+              </p>
             </div>
-            <Button
-              size="sm"
-              disabled={orderedCats.length === 0}
-              onClick={() => openItemModal()}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Dish
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowMissingPhotosOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    showMissingPhotosOnly
+                      ? 'border-amber-500 bg-amber-100 text-amber-900'
+                      : missingPhotoCount > 0
+                        ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  {missingPhotoCount > 0
+                    ? `Missing photos (${missingPhotoCount})`
+                    : 'All photos added'}
+                </button>
+              )}
+              <Button
+                size="sm"
+                disabled={orderedCats.length === 0}
+                onClick={() => openItemModal()}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Dish
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
             {itemsQuery.error && (
@@ -738,16 +888,43 @@ export function MenuEditorPage() {
               </div>
             )}
             {orderedCats.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
-                Create a category first to start adding dishes.
-              </p>
+              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                <p className="text-sm font-medium text-slate-700">
+                  Create a category or import your entire menu from JSON
+                </p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setImportModalOpen(true)}>
+                    <FileJson className="h-4 w-4" />
+                    Import JSON
+                  </Button>
+                  <Button size="sm" onClick={() => openCatModal()}>
+                    <Plus className="h-4 w-4" />
+                    Add Category
+                  </Button>
+                </div>
+              </div>
             ) : visibleItems.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
-                <p className="text-sm font-medium text-slate-700">No dishes in this category yet</p>
-                <Button size="sm" className="mt-3" onClick={() => openItemModal()}>
-                  <Plus className="h-4 w-4" />
-                  Add First Dish
-                </Button>
+                <p className="text-sm font-medium text-slate-700">
+                  {showMissingPhotosOnly
+                    ? 'Every dish already has a photo!'
+                    : 'No dishes in this category yet'}
+                </p>
+                {showMissingPhotosOnly ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => setShowMissingPhotosOnly(false)}
+                  >
+                    Show Selected Category
+                  </Button>
+                ) : (
+                  <Button size="sm" className="mt-3" onClick={() => openItemModal()}>
+                    <Plus className="h-4 w-4" />
+                    Add First Dish
+                  </Button>
+                )}
               </div>
             ) : (
               <DndContext
@@ -765,6 +942,12 @@ export function MenuEditorPage() {
                         key={item.id}
                         item={item}
                         currency={activeRestaurant.currency}
+                        categoryLabel={
+                          showMissingPhotosOnly ? categoryNameById[item.categoryId] : undefined
+                        }
+                        disableReorder={showMissingPhotosOnly}
+                        uploadingPhoto={quickUploadingItemId === item.id}
+                        onQuickPhotoUpload={(file) => void handleQuickDishPhotoUpload(item, file)}
                         onToggleAvailable={(next) => {
                           void updateMenuItem(item.id, { isAvailable: next }).then(() => {
                             toast.success(next ? 'Marked available.' : 'Marked sold out.');
@@ -1328,6 +1511,18 @@ export function MenuEditorPage() {
           </div>
         </form>
       </Modal>
+
+      <MenuJsonImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        currency={activeRestaurant.currency}
+        targetMode="existing_menu"
+        existingMenuName={menu.name}
+        importing={importJsonMutation.isPending}
+        onConfirmImport={async ({ data, mode }) => {
+          await importJsonMutation.mutateAsync({ data, mode });
+        }}
+      />
     </div>
   );
 }
