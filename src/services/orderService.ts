@@ -201,13 +201,16 @@ export async function updateOrderPaymentStatus(
   await updateDoc(doc(db, 'orders', orderId), updates);
 }
 
-export async function fetchRestaurantOrders(restaurantId: string): Promise<OrderRecord[]> {
+export async function fetchRestaurantOrders(
+  restaurantId: string,
+  maxResults = 100
+): Promise<OrderRecord[]> {
   const db = getFirebaseDb();
   const q = query(
     collection(db, 'orders'),
     where('restaurantId', '==', restaurantId),
     orderBy('createdAt', 'desc'),
-    limit(100)
+    limit(maxResults)
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => d.data() as OrderRecord);

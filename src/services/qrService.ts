@@ -27,6 +27,15 @@ export async function fetchMenuQrCodes(
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
+export async function fetchRestaurantQrCodes(restaurantId: string): Promise<QRCodeRecord[]> {
+  const db = getFirebaseDb();
+  const q = query(collection(db, 'qr_codes'), where('restaurantId', '==', restaurantId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => d.data() as QRCodeRecord)
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
 export async function fetchQrByCode(publicCode: string): Promise<QRCodeRecord | null> {
   const db = getFirebaseDb();
   const snap = await getDoc(doc(db, 'qr_codes', publicCode));

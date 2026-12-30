@@ -71,8 +71,6 @@ export function PricingPage() {
             <ul className="space-y-2 text-sm text-slate-600">
               <li>• Image uploads are limited to 5 MB (JPG, PNG, WebP, AVIF).</li>
               <li>• Automated scraping or spam accounts may be suspended.</li>
-              <li>• You can also self-host the entire MIT-licensed app on your own Firebase project.</li>
-              <li>• Future optional add-ons (custom domains, white-label themes) will never lock core menus.</li>
             </ul>
           </CardContent>
         </Card>

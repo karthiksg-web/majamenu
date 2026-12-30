@@ -126,7 +126,7 @@ export function HomePage() {
                     className="h-11 w-11 rounded-full bg-white p-0.5"
                   />
                   <div>
-                    <p className="font-display text-base font-bold">Spice Garden Café</p>
+                    <p className="font-display text-base font-bold">Sisyaa Café</p>
                     <p className="text-xs text-brand-100">All-Day Breakfast · Live</p>
                   </div>
                 </div>
