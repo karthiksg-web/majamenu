@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Clock,
+  Download,
   Layers,
   QrCode,
   ShieldCheck,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
+import { LiveOpsPanel } from '@/components/orders/LiveOpsPanel';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
 const highlights = [
@@ -191,6 +193,115 @@ export function HomePage() {
               </CardContent>
             </Card>
           ))}
+        </div>
+      </section>
+
+      {/* Live Operations & Kitchen KOT Showcase */}
+      <section className="mx-auto max-w-5xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="mb-6 text-center">
+          <span className="inline-flex items-center rounded-full bg-slate-900 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+            Sample Preview · Real-Time Dashboard
+          </span>
+          <h2 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
+            Live tables, Kitchen KOT &amp; sales at a glance
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
+            Every QR table order rings instantly on your dashboard, updates today&apos;s sales,
+            and prints straight to your 58mm or 80mm thermal printer (Bill + KOT).
+          </p>
+        </div>
+        <LiveOpsPanel
+          activeTablesValue="8 Active"
+          inKitchenValue="4 Tickets"
+          pendingValue="2 Orders"
+          todaySalesValue="₹14,680"
+          orderCard={{
+            title: 'Table T-04 · QR Order',
+            statusLabel: 'Preparing',
+            statusTone: 'amber',
+            items: [
+              { label: '2× Paneer Tikka Masala', amount: '₹640' },
+              { label: '3× Butter Garlic Naan', amount: '₹270' },
+            ],
+            footerLeft: 'GST (5%)',
+            footerRight: '₹45.50',
+          }}
+          kotCard={{
+            title: 'Kitchen Display (ORD-108)',
+            badgeText: 'Ready to Serve',
+            badgeTone: 'green',
+            items: [
+              '1× Filter Coffee (Strong)',
+              '2× Masala Dosa (Extra Crisp)',
+            ],
+            printedText: 'Thermal KOT Printed · Table T-09',
+          }}
+        />
+      </section>
+
+      {/* Reports & GST Summary Showcase */}
+      <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="grid items-center gap-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-6">
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-700">
+              Reports
+            </span>
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              Know your numbers, every day
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+              See how your restaurant is doing while service is still on — not at the end of the
+              month.
+            </p>
+            <ul className="space-y-2.5 pt-1 text-sm text-slate-700">
+              {[
+                'Live sales and revenue dashboard',
+                'Full order history',
+                'GST tax breakdown and financial reports',
+              ].map((line) => (
+                <li key={line} className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-inner sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3.5">
+                <div>
+                  <p className="font-display text-base font-bold text-slate-900">
+                    Sales &amp; GST Summary
+                  </p>
+                  <p className="text-[11px] text-slate-500">Sample preview</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
+                  <Download className="h-3.5 w-3.5 text-brand-600" />
+                  Export CSV
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">Gross Sales</p>
+                  <p className="mt-1 font-display text-xl font-extrabold text-slate-900">
+                    ₹1,42,800
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <p className="text-[11px] font-medium text-slate-500">Orders</p>
+                  <p className="mt-1 font-display text-xl font-extrabold text-brand-700">318</p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                  <p className="text-[11px] font-medium text-emerald-800">GST Collected</p>
+                  <p className="mt-1 font-display text-xl font-extrabold text-emerald-700">
+                    ₹7,140
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

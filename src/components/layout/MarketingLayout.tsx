@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { CookieConsentBanner } from './CookieConsentBanner';
 import { FirebaseBanner } from './FirebaseBanner';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { Button } from '@/components/ui/Button';
@@ -156,6 +157,7 @@ export function MarketingLayout() {
           </div>
         </div>
       </footer>
+      <CookieConsentBanner />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
 import {
   BookOpen,
   Clock,
+  Download,
   Eye,
   IndianRupee,
   QrCode,
@@ -22,6 +23,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRestaurantViews } from '@/services/analyticsService';
 import {
@@ -31,7 +33,7 @@ import {
 } from '@/services/menuService';
 import { fetchRestaurantOrders } from '@/services/orderService';
 import { fetchRestaurantQrCodes } from '@/services/qrService';
-import { computeAnalytics, type AnalyticsRange } from '@/lib/analytics';
+import { buildSalesGstCsv, computeAnalytics, type AnalyticsRange } from '@/lib/analytics';
 import { formatCurrency } from '@/lib/utils';
 import type { OrderStatus } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -153,6 +155,22 @@ export function AnalyticsPage() {
   const hitOrderCap = (ordersQuery.data?.length ?? 0) >= ANALYTICS_ORDERS_LIMIT;
   const rangeLabel = RANGE_OPTIONS.find((r) => r.id === range)?.label ?? '14 Days';
 
+  const handleExportCsv = () => {
+    if (stats.filteredOrders.length === 0) {
+      toast.info('No orders in this date range to export.');
+      return;
+    }
+    const csv = buildSalesGstCsv(stats.filteredOrders, currency);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `majamenu-sales-gst-${activeRestaurant.slug}-${range}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${stats.filteredOrders.length} order(s) to CSV.`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header + Date Range Filter */}
@@ -184,6 +202,93 @@ export function AnalyticsPage() {
       {isLoading && (
         <p className="text-xs text-slate-500">Refreshing latest orders, menu entries &amp; views...</p>
       )}
+
+      {/* Sales & GST Summary Card */}
+      <Card className="border-slate-200 bg-white shadow-sm">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row">
+          <div>
+            <CardTitle className="text-base">Sales &amp; GST Summary ({rangeLabel})</CardTitle>
+            <CardDescription>
+              Non-cancelled orders · Taxable: {formatCurrency(stats.taxableSales, currency)}
+              {stats.totalDiscounts > 0 && (
+                <> · Discounts: {formatCurrency(stats.totalDiscounts, currency)}</>
+              )}
+              {' · '}Net Billed: {formatCurrency(stats.totalRevenue, currency)}
+            </CardDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={stats.filteredOrders.length === 0}
+            onClick={handleExportCsv}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-xs font-medium text-slate-500">Gross Sales</p>
+              <p className="mt-1.5 font-display text-2xl font-extrabold text-slate-900">
+                {formatCurrency(stats.grossSales, currency)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-xs font-medium text-slate-500">Orders</p>
+              <p className="mt-1.5 font-display text-2xl font-extrabold text-brand-700">
+                {stats.validOrders}
+              </p>
+              {stats.cancelledOrders > 0 && (
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  +{stats.cancelledOrders} cancelled excluded
+                </p>
+              )}
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+              <p className="text-xs font-medium text-emerald-800">GST Collected</p>
+              <p className="mt-1.5 font-display text-2xl font-extrabold text-emerald-700">
+                {formatCurrency(stats.gstCollected, currency)}
+              </p>
+            </div>
+          </div>
+
+          {stats.gstBreakdown.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">GST Rate</th>
+                    <th className="px-3 py-2 text-right font-semibold">Orders</th>
+                    <th className="px-3 py-2 text-right font-semibold">Taxable Value</th>
+                    <th className="px-3 py-2 text-right font-semibold">GST Collected</th>
+                    <th className="px-3 py-2 text-right font-semibold">Total Billed</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {stats.gstBreakdown.map((row) => (
+                    <tr key={row.taxPercent}>
+                      <td className="px-3 py-2 font-semibold text-slate-800">
+                        {row.taxPercent}% GST
+                      </td>
+                      <td className="px-3 py-2 text-right text-slate-600">{row.ordersCount}</td>
+                      <td className="px-3 py-2 text-right text-slate-600">
+                        {formatCurrency(row.taxableAmount, currency)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium text-emerald-700">
+                        {formatCurrency(row.gstAmount, currency)}
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                        {formatCurrency(row.totalAmount, currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Primary KPIs: Orders & Revenue */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAnalytics } from '@/lib/analytics';
+import { buildSalesGstCsv, computeAnalytics } from '@/lib/analytics';
 import type { Menu, MenuViewRecord, OrderRecord, QRCodeRecord } from '@/types';
 
 const nowTs = new Date('2026-12-30T14:30:00Z').getTime();
@@ -167,6 +167,14 @@ describe('computeAnalytics', () => {
     expect(stats.completedOrders).toBe(1);
     expect(stats.qrOrders).toBe(2);
     expect(stats.staffOrders).toBe(1);
+    // Gross sales = 290 + 120 = 410 (excludes cancelled 240); GST 5% = 20.50; Total = 430.50
+    expect(stats.grossSales).toBe(410);
+    expect(stats.totalDiscounts).toBe(0);
+    expect(stats.taxableSales).toBe(410);
+    expect(stats.gstCollected).toBe(20.5);
+    expect(stats.gstBreakdown).toEqual([
+      { taxPercent: 5, ordersCount: 2, taxableAmount: 410, gstAmount: 20.5, totalAmount: 430.5 },
+    ]);
     expect(stats.totalRevenue).toBe(430.5);
     expect(stats.paidRevenue).toBe(304.5);
     expect(stats.unpaidRevenue).toBe(126);
@@ -207,5 +215,17 @@ describe('computeAnalytics', () => {
     expect(stats.totalViews).toBe(4);
     expect(stats.viewsByMenu[0].id).toBe('m1');
     expect(stats.viewsByMenu[1].id).toBe('m2');
+  });
+
+  it('builds RFC-4180 escaped Sales & GST CSV output', () => {
+    const csv = buildSalesGstCsv(orders, 'INR');
+    const lines = csv.split('\r\n');
+    expect(lines[0]).toContain('Gross Sales (INR)');
+    expect(lines[0]).toContain('GST Collected (INR)');
+    expect(lines).toHaveLength(4); // header + 3 orders
+    expect(lines[1]).toContain('ORD-1001');
+    expect(lines[1]).toContain('290.00');
+    expect(lines[1]).toContain('14.50');
+    expect(lines[1]).toContain('304.50');
   });
 });

@@ -25,6 +25,14 @@ export interface MenuViewBreakdown {
   isLive: boolean;
 }
 
+export interface GstRateBreakdown {
+  taxPercent: number;
+  ordersCount: number;
+  taxableAmount: number;
+  gstAmount: number;
+  totalAmount: number;
+}
+
 export interface ComputedAnalytics {
   // Views & Traffic
   totalViews: number;
@@ -41,6 +49,11 @@ export interface ComputedAnalytics {
   qrOrders: number;
   staffOrders: number;
   totalItemsOrdered: number;
+  grossSales: number;
+  totalDiscounts: number;
+  taxableSales: number;
+  gstCollected: number;
+  gstBreakdown: GstRateBreakdown[];
   totalRevenue: number;
   paidRevenue: number;
   unpaidRevenue: number;
@@ -59,6 +72,8 @@ export interface ComputedAnalytics {
   totalMenuEntries: number;
   activeQrCodes: number;
   totalQrScanCount: number;
+  // Filtered orders for CSV export
+  filteredOrders: OrderRecord[];
   // Charts & tables
   dailySeries: DailyMetricPoint[];
   viewsByMenu: MenuViewBreakdown[];
@@ -131,11 +146,20 @@ export function computeAnalytics(params: {
   let qrOrders = 0;
   let staffOrders = 0;
   let totalItemsOrdered = 0;
+  let grossSales = 0;
+  let totalDiscounts = 0;
+  let taxableSales = 0;
+  let gstCollected = 0;
   let totalRevenue = 0;
   let paidRevenue = 0;
   let unpaidRevenue = 0;
   let paidOrders = 0;
   let unpaidOrders = 0;
+
+  const gstByRate = new Map<
+    number,
+    { ordersCount: number; taxableAmount: number; gstAmount: number; totalAmount: number }
+  >();
 
   const dishMap = new Map<
     string,
@@ -149,11 +173,35 @@ export function computeAnalytics(params: {
     if (order.source === 'customer_qr') qrOrders += 1;
     else staffOrders += 1;
 
-    // Exclude cancelled orders from revenue, AOV, and top-selling dishes
+    // Exclude cancelled orders from revenue, GST, AOV, and top-selling dishes
     if (order.status === 'cancelled') continue;
 
-    const amount = Number.isFinite(order.total) ? order.total : 0;
+    const subtotal = Number.isFinite(order.subtotal) ? Math.max(0, order.subtotal) : 0;
+    const discount = Number.isFinite(order.discountAmount)
+      ? Math.max(0, Math.min(subtotal, order.discountAmount))
+      : 0;
+    const taxPct = Number.isFinite(order.taxPercent) ? Math.max(0, order.taxPercent) : 0;
+    const taxable = Math.max(0, subtotal - discount);
+    const gstAmt = (taxable * taxPct) / 100;
+    const amount = Number.isFinite(order.total) ? order.total : taxable + gstAmt;
+
+    grossSales += subtotal;
+    totalDiscounts += discount;
+    taxableSales += taxable;
+    gstCollected += gstAmt;
     totalRevenue += amount;
+
+    const rateEntry = gstByRate.get(taxPct) ?? {
+      ordersCount: 0,
+      taxableAmount: 0,
+      gstAmount: 0,
+      totalAmount: 0,
+    };
+    rateEntry.ordersCount += 1;
+    rateEntry.taxableAmount += taxable;
+    rateEntry.gstAmount += gstAmt;
+    rateEntry.totalAmount += amount;
+    gstByRate.set(taxPct, rateEntry);
 
     if (order.paymentStatus === 'paid') {
       paidOrders += 1;
@@ -271,6 +319,16 @@ export function computeAnalytics(params: {
   const activeQrCodes = params.qrCodes.filter((q) => !q.isRevoked).length;
   const totalQrScanCount = params.qrCodes.reduce((s, q) => s + (q.scanCount ?? 0), 0);
 
+  const gstBreakdown: GstRateBreakdown[] = Array.from(gstByRate.entries())
+    .sort(([a], [b]) => a - b)
+    .map(([taxPercent, v]) => ({
+      taxPercent,
+      ordersCount: v.ordersCount,
+      taxableAmount: Math.round(v.taxableAmount * 100) / 100,
+      gstAmount: Math.round(v.gstAmount * 100) / 100,
+      totalAmount: Math.round(v.totalAmount * 100) / 100,
+    }));
+
   return {
     totalViews: views.length,
     todayViews,
@@ -285,6 +343,11 @@ export function computeAnalytics(params: {
     qrOrders,
     staffOrders,
     totalItemsOrdered,
+    grossSales: Math.round(grossSales * 100) / 100,
+    totalDiscounts: Math.round(totalDiscounts * 100) / 100,
+    taxableSales: Math.round(taxableSales * 100) / 100,
+    gstCollected: Math.round(gstCollected * 100) / 100,
+    gstBreakdown,
     totalRevenue: Math.round(totalRevenue * 100) / 100,
     paidRevenue: Math.round(paidRevenue * 100) / 100,
     unpaidRevenue: Math.round(unpaidRevenue * 100) / 100,
@@ -301,8 +364,76 @@ export function computeAnalytics(params: {
     totalMenuEntries,
     activeQrCodes,
     totalQrScanCount,
+    filteredOrders: orders,
     dailySeries,
     viewsByMenu,
     topDishes,
   };
+}
+
+function escapeCsvCell(value: string | number | undefined): string {
+  const str = value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Generates an RFC-4180 compliant Sales & GST CSV report ready for Excel / Google Sheets / Tally.
+ */
+export function buildSalesGstCsv(orders: OrderRecord[], currency = 'INR'): string {
+  const headers = [
+    'Date',
+    'Order Number',
+    'Source',
+    'Order Type',
+    'Table',
+    'Status',
+    'Payment Method',
+    'Payment Status',
+    `Gross Sales (${currency})`,
+    `Discount (${currency})`,
+    `Taxable Amount (${currency})`,
+    'GST %',
+    `GST Collected (${currency})`,
+    `Total (${currency})`,
+    'Items',
+  ];
+
+  const rows = orders.map((o) => {
+    const subtotal = Number.isFinite(o.subtotal) ? Math.max(0, o.subtotal) : 0;
+    const discount = Number.isFinite(o.discountAmount)
+      ? Math.max(0, Math.min(subtotal, o.discountAmount))
+      : 0;
+    const taxable = Math.max(0, subtotal - discount);
+    const taxPct = Number.isFinite(o.taxPercent) ? Math.max(0, o.taxPercent) : 0;
+    const gstAmt = Math.round(((taxable * taxPct) / 100) * 100) / 100;
+    const total = Number.isFinite(o.total) ? o.total : taxable + gstAmt;
+    const itemsSummary = o.items
+      .map((i) => `${i.quantity}x ${i.name}${i.portion ? ` (${i.portion})` : ''}`)
+      .join('; ');
+
+    return [
+      format(new Date(o.createdAt), 'yyyy-MM-dd HH:mm'),
+      o.orderNumber,
+      o.source === 'customer_qr' ? 'QR Menu' : 'Staff/Counter',
+      o.orderType,
+      o.tableLabel ?? '',
+      o.status,
+      o.paymentMethod === 'upi' ? 'UPI' : 'Counter / UPI',
+      o.paymentStatus ?? 'unpaid',
+      subtotal.toFixed(2),
+      discount.toFixed(2),
+      taxable.toFixed(2),
+      taxPct,
+      gstAmt.toFixed(2),
+      total.toFixed(2),
+      itemsSummary,
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+
+  return [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
 }

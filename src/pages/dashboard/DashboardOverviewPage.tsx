@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,8 +14,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useOptionalOrderAlerts } from '@/contexts/OrderAlertContext';
 import { fetchRestaurantMenus, fetchRestaurantItemCounts } from '@/services/menuService';
 import { fetchRestaurantViews } from '@/services/analyticsService';
+import { computeLiveOpsSnapshot } from '@/lib/liveOps';
+import { LiveOpsFromSnapshot } from '@/components/orders/LiveOpsPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -22,6 +26,12 @@ import { evaluateMenuVisibility } from '@/lib/visibility';
 
 export function DashboardOverviewPage() {
   const { activeRestaurant, profile } = useAuth();
+  const orderAlerts = useOptionalOrderAlerts();
+
+  const liveOpsSnapshot = useMemo(
+    () => computeLiveOpsSnapshot(orderAlerts?.orders ?? []),
+    [orderAlerts?.orders]
+  );
 
   const menusQuery = useQuery({
     queryKey: ['menus', activeRestaurant?.id],
@@ -119,6 +129,30 @@ export function DashboardOverviewPage() {
           </Link>
         </div>
       </div>
+
+      {/* Live Restaurant Operations Panel */}
+      <section className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <h2 className="text-sm font-semibold text-slate-800">
+              Live Operations — QR Orders &amp; Kitchen KOT
+            </h2>
+          </div>
+          <Link
+            to="/app/orders"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline"
+          >
+            Open Orders &amp; KOT
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+        <LiveOpsFromSnapshot
+          snapshot={liveOpsSnapshot}
+          currency={activeRestaurant.currency}
+          linkTo="/app/orders"
+        />
+      </section>
 
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

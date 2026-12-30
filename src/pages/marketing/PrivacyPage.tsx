@@ -327,6 +327,10 @@ export function PrivacyPage() {
               reminder).
             </li>
             <li>
+              <strong><code>majamenu_cookie_consent_v1</code> (localStorage):</strong> Remembers
+              your privacy banner choice (Accept All, Reject, or Customise).
+            </li>
+            <li>
               <strong>Service worker / PWA cache:</strong> Enables fast loading and installable
               Progressive Web App behaviour via Workbox.
             </li>
