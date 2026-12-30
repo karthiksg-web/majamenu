@@ -141,8 +141,18 @@ export function MarketingLayout() {
               </Link>
             </div>
           </div>
-          <div className="mt-8 border-t border-slate-100 pt-6 text-xs text-slate-400">
-            © {new Date().getFullYear()} Maja Menu. Released under the MIT License.
+          <div className="mt-8 flex flex-col gap-2 border-t border-slate-100 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} Maja Menu. Released under the MIT License.</span>
+            <span>
+              Built by <strong className="font-semibold text-slate-600">Karthik Sulakhe</strong> ·
+              Contribute or send love:{' '}
+              <a
+                href="mailto:projects.karthiksulakhe@gmail.com"
+                className="font-medium text-brand-600 hover:underline"
+              >
+                projects.karthiksulakhe@gmail.com
+              </a>
+            </span>
           </div>
         </div>
       </footer>

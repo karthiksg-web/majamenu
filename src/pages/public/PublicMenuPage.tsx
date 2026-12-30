@@ -623,7 +623,8 @@ export function PublicMenuPage({
             Menu hosted free on{' '}
             <Link to="/" className="font-semibold text-brand-600 hover:underline">
               Maja Menu
-            </Link>
+            </Link>{' '}
+            · Built by Karthik Sulakhe
           </p>
         </footer>
       </div>

@@ -184,6 +184,16 @@ function DashboardShell() {
           <LogOut className="h-4 w-4" />
           Sign Out
         </button>
+        <p className="px-3 pt-1 text-center text-[10px] text-slate-400">
+          Built by{' '}
+          <a
+            href="mailto:projects.karthiksulakhe@gmail.com"
+            className="font-medium text-slate-500 hover:text-brand-600 hover:underline"
+            title="Contribute or contact Karthik Sulakhe"
+          >
+            Karthik Sulakhe
+          </a>
+        </p>
       </div>
     </div>
   );

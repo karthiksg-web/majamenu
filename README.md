@@ -76,6 +76,11 @@ npm run build
 - [Deployment Guide](docs/DEPLOYMENT.md)
 - [Contributing Guide](CONTRIBUTING.md)
 
+## Author & Contributing
+
+This software is built by **Karthik Sulakhe**.  
+If you'd like to contribute, share feedback, or send some love, reach out at [projects.karthiksulakhe@gmail.com](mailto:projects.karthiksulakhe@gmail.com).
+
 ## License
 
 Released under the [MIT License](LICENSE) — free for commercial and non-commercial use, modification, and community collaboration.

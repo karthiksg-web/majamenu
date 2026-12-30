@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Download, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Download, Heart, Mail, Trash2, UserPlus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateUserDisplayName } from '@/services/authService';
 import {
@@ -303,6 +303,30 @@ export function SettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card className="border-brand-100 bg-brand-50/40">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Heart className="h-4 w-4 text-rose-500" />
+            About Maja Menu
+          </CardTitle>
+          <CardDescription>
+            This software is built by <strong className="text-slate-800">Karthik Sulakhe</strong>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
+          <p>
+            Want to contribute, report a bug, or send some love? Reach out anytime.
+          </p>
+          <a
+            href="mailto:projects.karthiksulakhe@gmail.com"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50"
+          >
+            <Mail className="h-3.5 w-3.5" />
+            projects.karthiksulakhe@gmail.com
+          </a>
+        </CardContent>
+      </Card>
     </div>
   );
 }
